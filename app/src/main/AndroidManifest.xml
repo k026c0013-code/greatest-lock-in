@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Phase 1: no permissions at all.
+        Planned (see docs/SECURITY_AND_PRIVACY.md): RECEIVE_BOOT_COMPLETED, SCHEDULE_EXACT_ALARM (Phase 4),
+        AccessibilityService declaration (Phase 5). No INTERNET, ever, in the MVP.
+        DeviceAdminReceiver is intentionally NOT declared until Phase 9 (ADR-010).
+    -->
+
+    <application
+        android:name=".GliApplication"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Gli">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>

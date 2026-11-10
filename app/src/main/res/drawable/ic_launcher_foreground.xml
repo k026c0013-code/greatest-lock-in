@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Simple padlock with a crescent: "rest / lock-in". 108dp adaptive canvas, art inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- shackle -->
+    <path
+        android:strokeColor="@color/gli_icon_foreground"
+        android:strokeWidth="5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M42,50 L42,42 A12,12 0 0 1 66,42 L66,50" />
+    <!-- body -->
+    <path
+        android:fillColor="@color/gli_icon_foreground"
+        android:pathData="M36,50 L72,50 A4,4 0 0 1 76,54 L76,76 A4,4 0 0 1 72,80 L36,80 A4,4 0 0 1 32,76 L32,54 A4,4 0 0 1 36,50 Z" />
+    <!-- crescent cut-out -->
+    <path
+        android:fillColor="@color/gli_icon_background"
+        android:pathData="M58,58 A8,8 0 1 0 58,72 A6,6 0 1 1 58,58 Z" />
+</vector>

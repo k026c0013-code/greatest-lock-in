@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window-level theme only; all UI theming is done in Compose (presentation/theme). -->
+    <style name="Theme.Gli" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/gli_background</item>
+    </style>
+</resources>

@@ -40,11 +40,28 @@
 - Kotlin + Jetpack Compose（Material 3）、Gradle Kotlin DSL、単一モジュール
 - **Phase 0時点で、このPCにはAndroid Studio・JDK・Android SDK・ADBが未導入**（Phase 1の前提作業。[docs/ROADMAP.md](docs/ROADMAP.md) 参照）
 
-## ビルド・導入（Phase 1以降で確定）
+## ビルド・導入
 
-1. `gradlew.bat assembleDebug`（後に署名付き `assembleRelease`）
-2. 生成APKをGoogle Drive等でXiaomi 14Tへ転送し、手動インストール
-3. 必要に応じてUSB接続＋`adb install`（Xiaomiでは「USB経由でインストール」の許可等が必要になる場合がある。未検証）
+前提：Android Studio（2026.2.2で確認）と Android SDK Platform 36。`local.properties` に `sdk.dir` を書く（Android Studioで開けば自動生成）。
+
+```powershell
+# JDKはAndroid Studio同梱のJBRを使う
+$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
+.\gradlew.bat assembleDebug          # → app\build\outputs\apk\debug\app-debug.apk
+.\gradlew.bat testDebugUnitTest      # JVMユニットテスト
+```
+
+| 項目 | 値 |
+|---|---|
+| applicationId | `io.github.k026c0013code.gli` |
+| minSdk / targetSdk / compileSdk | 34 / 36 / 36 |
+| 主要バージョン | AGP 9.5.1、Gradle 9.9.0、Kotlin 2.4.21、Compose BOM 2026.09.00（`gradle/libs.versions.toml`で固定） |
+
+導入：
+
+1. `app-debug.apk` をGoogle Drive等でXiaomi 14Tへ転送し、ファイルアプリから開いてインストール（「不明なアプリのインストール」の許可が必要）。
+2. USB接続できる場合は `adb install -r app\build\outputs\apk\debug\app-debug.apk` でも可（Xiaomiでは開発者オプションの「USB経由でインストール」が必要な場合がある）。
+3. デバッグ版とリリース版は署名が異なるため、切り替えるときは一度アンインストールが必要。
 
 ## ソースと鍵の管理
 

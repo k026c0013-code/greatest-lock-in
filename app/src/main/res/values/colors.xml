@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gli_background">#FFF7F8FA</color>
+    <color name="gli_icon_background">#FF1B2430</color>
+    <color name="gli_icon_foreground">#FFE8EDF3</color>
+    <color name="gli_background_night">#FF101418</color>
+</resources>

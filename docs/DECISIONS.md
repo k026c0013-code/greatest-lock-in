@@ -21,6 +21,12 @@
 - 代替：minSdk 31（Android 12）。将来他端末にも配るなら検討。
 - バージョン固定：AGP / Kotlin / Compose BOM / Room / DataStore の具体的バージョンは、Phase 1開始時にインストールしたAndroid Studio安定版が推奨する組み合わせから選び、`libs.versions.toml` に固定してこのADRに追記する（Phase 0時点では開発環境が未導入のため推測で書かない）。API 36のコンパイルには相応に新しいAGPが必要。
 
+### 追記（Phase 1, 2026-11-11）— Accepted
+- ユーザー承認：minSdk 34。
+- 固定バージョン（2026-11-10時点の安定版）：AGP 9.5.1 / Gradle 9.9.0 / Kotlin 2.4.21 / Compose BOM 2026.09.00 / core-ktx 1.19.1 / activity-compose 1.13.0 / lifecycle 2.11.0 / navigation-compose 2.10.2 / coroutines 1.11.0。Phase 2用：Room 2.8.5 / KSP 2.3.13 / DataStore 1.3.0。
+- **compileSdk を 36 → 37 に変更**：core-ktx 1.19.1・activity 1.13.0・lifecycle 2.11.0 が「compileSdk 37以上」を要求したため（AARメタデータ検査で実測）。compileSdkはコンパイル時に参照できるAPIを広げるだけで、実行時の挙動は targetSdk（**36のまま**）で決まる。原典 C-3「compileSdkはAPI 36を基準」とは差異があるが、targetSdk 36・Android 16端末での挙動は変わらない。代替案（ライブラリを1世代古くしてcompileSdk 36を維持）は、セキュリティ修正を取り込めないため不採用。
+- JDK：Android Studio同梱JBR 25でGradleを実行し、Java/Kotlinのバイトコードは17をターゲットにする。
+
 ## ADR-003 永続化
 - 状態：Proposed
 - 決定：スケジュールとイベント履歴は Room、単純な設定は DataStore（Preferences）。
