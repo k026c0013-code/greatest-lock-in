@@ -1,0 +1,30 @@
+# Gradle / build
+.gradle/
+build/
+**/build/
+.kotlin/
+captures/
+*.apk
+*.aab
+*.ap_
+output-metadata.json
+
+# Local config (SDK path etc.)
+local.properties
+
+# IDE
+.idea/
+*.iml
+.DS_Store
+.externalNativeBuild/
+.cxx/
+
+# Signing material - never commit
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+
+# Logs / misc
+*.log
+/device-logs/

@@ -1,0 +1,97 @@
+# DECISIONS — ADR（技術選定と設計判断）
+
+状態：Proposed（Phase 0の提案）／Accepted（ユーザー承認後）／Superseded。
+根拠の種類：**[公式]**＝Android公式資料で確認、**[一般知識]**＝一次資料未確認、Phase内で検証が必要、**[実機]**＝実機で確認済み。
+
+---
+
+## ADR-001 言語・UI・ビルド構成
+- 状態：Proposed
+- 決定：Kotlin + Jetpack Compose（Material 3）、Gradle Kotlin DSL、Version Catalog（`libs.versions.toml`）、単一モジュール `:app`。
+- 理由：原典 C-2 に一致。1端末・個人利用でマルチモジュールは過剰。パッケージ境界で責務を分ければ十分。
+- 却下：マルチモジュール（ビルド複雑化）、XML View（Compose標準化の流れに反する）。
+
+## ADR-002 SDKレベル
+- 状態：Proposed（minSdkはユーザー判断 Q-1）
+- 決定：`compileSdk = 36`, `targetSdk = 36`, `minSdk = 34`。
+- 理由：
+  - 対象はAndroid 16（API 36）のXiaomi 14Tのみ。
+  - minSdk 34以上なら、exact alarm権限が「新規インストールで既定未許可」の挙動に統一され [公式]、API 31〜33の分岐とテストが不要。
+  - targetSdk 36では edge-to-edge が強制（オプトアウト不可）、predictive backが既定で有効 [公式]。Compose＋`enableEdgeToEdge()` と `BackHandler`/`OnBackPressedDispatcher` 前提で設計する。
+- 代替：minSdk 31（Android 12）。将来他端末にも配るなら検討。
+- バージョン固定：AGP / Kotlin / Compose BOM / Room / DataStore の具体的バージョンは、Phase 1開始時にインストールしたAndroid Studio安定版が推奨する組み合わせから選び、`libs.versions.toml` に固定してこのADRに追記する（Phase 0時点では開発環境が未導入のため推測で書かない）。API 36のコンパイルには相応に新しいAGPが必要。
+
+## ADR-003 永続化
+- 状態：Proposed
+- 決定：スケジュールとイベント履歴は Room、単純な設定は DataStore（Preferences）。
+- 理由：複数スケジュール・履歴の検索/削除・保持期間管理・スキーマmigrationが必要（NFR-003）。DataStore単独でJSON保存すると移行とクエリが手作業になる。
+- 却下：SharedPreferences（非推奨の同期I/O）、DataStore単独（履歴管理が煩雑）。
+- 付記：Roomのスキーマを `schemas/` に出力しGit管理する（`exportSchema = true`）。
+
+## ADR-004 DI
+- 状態：Proposed
+- 決定：手書きの `AppContainer`。Hilt/Koinは使わない。
+- 理由：コンポーネント数が少ない。AccessibilityService/Receiverからは `applicationContext as GliApplication` で取得できる。依存とビルド時間を増やさない。
+
+## ADR-005 時刻制御（境界アラーム）
+- 状態：Proposed
+- 決定：`AlarmManager.setExactAndAllowWhileIdle(RTC_WAKEUP, …)` ＋ `SCHEDULE_EXACT_ALARM`。単一の固定 `PendingIntent`（明示的Broadcast、`FLAG_IMMUTABLE`）で常に「次の境界1件」だけを登録する。
+- 根拠：
+  - Android 12+をtargetするアプリはexact alarmに「アラームとリマインダー」権限が必要で、ないと `SecurityException` [公式]。
+  - 新規インストールでは既定で未許可 [公式] → セットアップで設定画面へ誘導し、`canScheduleExactAlarms()` で確認。
+  - 付与時に `ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED` が届くので再登録する [公式]。
+  - 取り消し時はアプリが停止され、将来のexact alarmは全てキャンセルされる [公式]。→ 次回起動時の `reconcile` で `DEGRADED(EXACT_ALARM_DENIED)` を検出。
+  - 再起動でアラームは全消去 [公式] → `BOOT_COMPLETED` で再登録。
+- 補完：アラームが遅延した場合に備え、Accessibilityの前面化イベントと画面点灯時に `now >= nextBoundary` をチェックして再評価する（ポーリングではない。ARCHITECTURE §4）。
+- 却下：
+  - `setAlarmClock()`：Dozeに強いが、ステータスバーにアラームアイコンが出て時計ウィジェットの「次のアラーム」表示を乗っ取り、ユーザーの本物の目覚ましと混同させる。Phase 4の実機結果でDoze遅延が問題になった場合のみ再検討。
+  - `USE_EXACT_ALARM`：自動付与・取り消し不可だが、用途が限定されたポリシー対象 [公式]。原典方針に従い不採用（Q-5）。
+  - WorkManager／定期ポーリング：時刻精度不足、原典で禁止。
+
+## ADR-006 通常モードの制限方式
+- 状態：Proposed（Phase 5の実機PoCで確定）
+- 決定：AccessibilityService（`typeWindowStateChanged` のみ、`canRetrieveWindowContent=false`）でイベントの `packageName` を受け、例外以外なら `TYPE_ACCESSIBILITY_OVERLAY` の全画面ウィンドウを1枚表示する。
+- 根拠：`TYPE_ACCESSIBILITY_OVERLAY` は「接続済みAccessibilityServiceだけが重ねられる、ユーザー操作を遮るためのウィンドウ」[公式]。`SYSTEM_ALERT_WINDOW` 不要。
+- Phase 5で比較検証する補助策：`performGlobalAction(GLOBAL_ACTION_HOME)` [公式に存在] で対象アプリを背面へ送る方式との併用。ランチャー遮断（Q-2）と組み合わせると挙動が変わるため実機で決める。
+- 却下：`UsageStatsManager` のポーリング（原典で禁止、遅延あり、追加権限）、`SYSTEM_ALERT_WINDOW`（不要な強い権限）。
+
+## ADR-007 例外アプリの決定
+- 状態：Proposed
+- 決定：実行時に解決し、ハードコードしない。
+  - 電話：`RoleManager.ROLE_DIALER` の保持者（＋`ACTION_DIAL`の解決先）
+  - 時計：`AlarmClock.ACTION_SHOW_ALARMS` の解決先（鳴動画面が別パッケージなら実機確認後に追加）
+  - システムUI：`com.android.systemui`（AOSPの固定パッケージ。HyperOSで同一か実機確認）
+  - IME：`InputMethodManager.getEnabledInputMethodList()` のパッケージ（中立扱い：前面状態を変更しない）
+  - GLI自身：中立扱い（自己ループ防止）
+  - Xiaomi固有のシステムパッケージ（例：セキュリティ・電話の着信画面など）は**Phase 5の実機観測で特定し、パッケージ名・HyperOSバージョン・理由をこのADRに追記**してから許可する。
+- 理由：原典 FR-006。
+
+## ADR-008 Direct Boot
+- 状態：Proposed
+- 決定：対応しない。`BOOT_COMPLETED`（初回ロック解除後）で復旧する。
+- 理由：初回ロック解除前はユーザーがアプリを使えないため、制限の必要がない。Direct Boot対応はストレージ分離（device-protected storage）で複雑化する。
+- 制約：再起動直後〜初回解除までの境界アラームは失われるが、初回解除後の `BOOT_COMPLETED` で再評価するため状態は正される。
+
+## ADR-009 時刻モデル
+- 状態：Proposed
+- 決定：スケジュールはローカル時刻（分単位）＋曜日集合。判定は `ZonedDateTime`（`ZoneId.systemDefault()`）、記録は `Instant`。区間は半開 `[start, end)`。日付またぎは開始日の曜日に属する。DSTは `java.time` の既定解決（ギャップは後ろへずらす、重複は早いオフセット）。
+- テスト容易性：`TimeSource`（`Clock`＋`ZoneId`）を注入する。
+
+## ADR-010 Device Owner への備え
+- 状態：Proposed（Q-7）
+- 決定：Phase 1では `RestrictionController` インターフェースと、常に「利用不可」を返す `DeviceOwnerRestrictionController` プレースホルダのみ置く。`DeviceAdminReceiver` の manifest 宣言と `device_admin.xml` は Phase 9 で追加する。
+- 理由：MVPの権限・攻撃面を最小にする。宣言しても登録しなければ無害だが、利用しないコンポーネントを出荷しない。
+
+## ADR-011 曜日が空のスケジュール
+- 状態：Proposed（Q-6）
+- 決定：保存を拒否する。一時停止は `isEnabled=false` で表す。
+- 理由：「保存できたのに一度も動かない」状態を作らない。
+
+## ADR-012 通知
+- 状態：Proposed
+- 決定：MVPでは通知を出さない（`POST_NOTIFICATIONS` 不要）。DEGRADEDはアプリ起動時と制限画面で表示する。
+- 再検討条件：Phase 7の実使用で「Accessibilityが黙って切れていたのに気付かない」事象が起きた場合、ロック開始時刻に `DEGRADED` なら通知する機能を追加する。
+
+## ADR-013 バックアップ
+- 状態：Proposed
+- 決定：`android:allowBackup="false"`。データの持ち出しはPhase 11のローカルエクスポートで行う。
