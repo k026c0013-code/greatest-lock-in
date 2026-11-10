@@ -42,7 +42,7 @@ data class ProtectionStatus(
 | INSIDE | すべて満たす | 受理済み※ | `ACTIVE` | 制限中（通常保護・ベストエフォート） |
 | INSIDE | A11y無効/未接続 | 不可 | `DEGRADED` | **制限できていません**（理由） |
 | INSIDE | exact alarmなし、A11y OK | 受理済み | `DEGRADED` | 制限中だが解除・次回の時刻精度が保証されない |
-| 任意 | 例外・内部不整合 | — | `FAILED` | 保護エラー（エラーコード） |
+| 任意 | 例外・内部不整合（例：INSIDEなのに有効スケジュールなし） | — | `FAILED` | 保護エラー（エラーコード） |
 
 ※「受理済み」＝Serviceが接続されており、`setLockRequired(true)` を反映した状態。オーバーレイは例外アプリ前面時には非表示なので、「オーバーレイが今見えていること」をACTIVEの条件にはしない。オーバーレイの`addView`が例外を投げた場合は `DEGRADED(OVERLAY_FAILED)`。
 
