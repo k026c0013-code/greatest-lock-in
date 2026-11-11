@@ -12,6 +12,7 @@ enum class EnforcementState { NOT_APPLICABLE, READY, APPLYING, ACTIVE, DEGRADED,
 /** Why protection is incomplete. Several can apply at once. */
 enum class DegradationReason {
     EXACT_ALARM_DENIED,
+    ALARM_FAILED,
     ACCESSIBILITY_DISABLED,
     ACCESSIBILITY_NOT_CONNECTED,
     OVERLAY_FAILED,

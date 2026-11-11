@@ -1,6 +1,7 @@
 package io.github.k026c0013code.gli.domain.repository
 
 import io.github.k026c0013code.gli.domain.model.AppSettings
+import io.github.k026c0013code.gli.domain.model.LastKnownState
 import io.github.k026c0013code.gli.domain.model.LockEvent
 import io.github.k026c0013code.gli.domain.model.LockSchedule
 import java.time.Instant
@@ -29,5 +30,6 @@ interface SettingsRepository {
     val settings: Flow<AppSettings>
     suspend fun setOnboardingCompleted(completed: Boolean)
     suspend fun setLastReconcileAt(at: Instant)
+    suspend fun setLastKnown(state: LastKnownState)
     suspend fun clear()
 }

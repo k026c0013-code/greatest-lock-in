@@ -2,11 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-        Phase 1: no permissions at all.
-        Planned (see docs/SECURITY_AND_PRIVACY.md): RECEIVE_BOOT_COMPLETED, SCHEDULE_EXACT_ALARM (Phase 4),
-        AccessibilityService declaration (Phase 5). No INTERNET, ever, in the MVP.
+        Permissions are the minimum from docs/SECURITY_AND_PRIVACY.md. No INTERNET, ever, in the MVP.
         DeviceAdminReceiver is intentionally NOT declared until Phase 9 (ADR-010).
     -->
+    <!-- Re-evaluate and re-arm the boundary alarm after a reboot (alarms are cleared on shutdown). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Exact boundary times. Special access: the user grants it in Settings; denied by default (ADR-005). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:name=".GliApplication"
@@ -26,6 +28,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Not exported: only the system (AlarmManager) and this app can deliver to it. -->
+        <receiver
+            android:name=".system.BoundaryAlarmReceiver"
+            android:exported="false" />
+
+        <!-- System broadcasts are delivered to non-exported receivers by the system uid. -->
+        <receiver
+            android:name=".system.SystemEventReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

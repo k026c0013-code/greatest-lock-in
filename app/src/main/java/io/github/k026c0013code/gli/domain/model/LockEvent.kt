@@ -30,6 +30,7 @@ enum class LockEventType {
     A11Y_CONNECTED,
     A11Y_DISCONNECTED,
     RECOVERY,
+    RECONCILE_FAILED,
 }
 
 enum class EventResult { SUCCESS, FAILURE, PARTIAL }

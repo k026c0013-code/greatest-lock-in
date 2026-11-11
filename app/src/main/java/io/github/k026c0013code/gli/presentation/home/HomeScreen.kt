@@ -28,7 +28,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.k026c0013code.gli.domain.model.LockSchedule
+import io.github.k026c0013code.gli.domain.state.DegradationReason
 import io.github.k026c0013code.gli.presentation.common.Formatters
+import io.github.k026c0013code.gli.presentation.common.StatusTexts
+import androidx.lifecycle.compose.LifecycleResumeEffect
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,13 +40,23 @@ fun HomeScreen(
     onAddSchedule: () -> Unit,
     onEditSchedule: (Long) -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenHistory: () -> Unit,
+    onOpenExactAlarmSettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Re-evaluate every time the screen is shown (FR-004), e.g. after returning from the permission screen.
+    LifecycleResumeEffect(Unit) {
+        viewModel.refresh()
+        onPauseOrDispose { }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Greatest Lock-in") },
-                actions = { TextButton(onClick = onOpenAbout) { Text("このアプリについて") } },
+                actions = {
+                    TextButton(onClick = onOpenHistory) { Text("履歴") }
+                    TextButton(onClick = onOpenAbout) { Text("情報") }
+                },
             )
         },
     ) { padding ->
@@ -55,6 +68,7 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { StatusCard(state) }
+            item { DiagnosticsCard(state, onOpenExactAlarmSettings) }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
@@ -117,12 +131,49 @@ private fun StatusCard(state: HomeUiState) {
                     evaluation.nextBoundary?.let { Text("次回開始：${Formatters.dateTime(it)}") }
                 }
             }
-            // Honest enforcement status (B-3 / FR-010): the restriction mechanism does not exist yet.
+            val status = state.status
+            if (status != null) {
+                Text(
+                    "保護状態：${StatusTexts.enforcement(status.enforcement)}",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                status.reasons.filter { it != DegradationReason.NO_ENABLED_SCHEDULE }.forEach {
+                    Text("・${StatusTexts.reason(it)}", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DiagnosticsCard(state: HomeUiState, onOpenExactAlarmSettings: () -> Unit) {
+    val status = state.status ?: return
+    val exactDenied = DegradationReason.EXACT_ALARM_DENIED in status.reasons
+    val zone = java.time.ZoneId.systemDefault()
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("診断", style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
             Text(
-                "保護状態：未構成（アプリの制限機能は今後のバージョンで追加されます。現在は制限していません）",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (exactDenied) "✕ アラームとリマインダー：未許可" else "✓ アラームとリマインダー：許可済み",
+                style = MaterialTheme.typography.bodyMedium,
             )
+            if (exactDenied) {
+                Text(
+                    "許可がないと、ロックの開始・終了が数分〜1時間ほど遅れることがあります。",
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Button(onClick = onOpenExactAlarmSettings) { Text("設定を開いて許可する") }
+            }
+            val lk = state.settings.lastKnown
+            Text(
+                when {
+                    lk.alarmAt == null -> "次の切り替え予約：なし"
+                    lk.alarmExact == true -> "次の切り替え予約：${Formatters.dateTime(lk.alarmAt, zone)}（正確）"
+                    else -> "次の切り替え予約：${Formatters.dateTime(lk.alarmAt, zone)}（遅れる可能性あり）"
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
+            Text("アプリ制限機能：今後のバージョンで追加されます（現在は制限していません）", style = MaterialTheme.typography.bodySmall)
         }
     }
 }

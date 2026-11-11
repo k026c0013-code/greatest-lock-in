@@ -10,9 +10,13 @@ import io.github.k026c0013code.gli.domain.port.TimeSource
 import io.github.k026c0013code.gli.domain.repository.EventLogRepository
 import io.github.k026c0013code.gli.domain.repository.ScheduleRepository
 import io.github.k026c0013code.gli.domain.repository.SettingsRepository
+import io.github.k026c0013code.gli.domain.usecase.ReconcileTrigger
+import io.github.k026c0013code.gli.domain.usecase.ScheduleCoordinator
 import io.github.k026c0013code.gli.domain.usecase.ScheduleEditor
 import io.github.k026c0013code.gli.enforcement.api.RestrictionController
 import io.github.k026c0013code.gli.enforcement.deviceowner.DeviceOwnerRestrictionController
+import io.github.k026c0013code.gli.system.alarm.AndroidAlarmScheduler
+import io.github.k026c0013code.gli.system.permission.AndroidCapabilityPort
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,8 +39,26 @@ class AppContainer(context: Context) {
     val eventLogRepository: EventLogRepository by lazy { RoomEventLogRepository(database.lockEventDao()) }
     val settingsRepository: SettingsRepository by lazy { DataStoreSettingsRepository(appContext) }
 
+    val alarmScheduler: AndroidAlarmScheduler by lazy { AndroidAlarmScheduler(appContext) }
+    val capabilityPort: AndroidCapabilityPort by lazy { AndroidCapabilityPort(appContext, settingsRepository) }
+
+    /** Single entry point for re-evaluation (ARCHITECTURE §4). The restriction controller arrives in Phase 6. */
+    val coordinator: ScheduleCoordinator by lazy {
+        ScheduleCoordinator(
+            schedules = scheduleRepository,
+            settings = settingsRepository,
+            events = eventLogRepository,
+            alarm = alarmScheduler,
+            capabilities = capabilityPort,
+            time = timeSource,
+            restriction = { null },
+        )
+    }
+
     val scheduleEditor: ScheduleEditor by lazy {
-        ScheduleEditor(scheduleRepository, eventLogRepository, timeSource)
+        ScheduleEditor(scheduleRepository, eventLogRepository, timeSource) {
+            coordinator.reconcile(ReconcileTrigger.SCHEDULE_CHANGED)
+        }
     }
 
     /** Placeholder until Phase 9; always reports itself unavailable. */
