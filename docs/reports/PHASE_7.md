@@ -36,3 +36,9 @@
 
 ## 6. Phase 8 について
 Phase 8（Device Owner の調査）は Phase 7 の合格後に開始する（原典の順序）。文書のみの調査で端末には触れないため、希望があれば先行して進めることも可能。
+
+## 追記（ユーザー要望：緊急通報を必ずできるように）
+- 穴：画面ロック解除中に電源メニュー／緊急SOSから開く緊急ダイヤラーは電話アプリとは別パッケージで、例外に入っていなかった。
+- 対応：制限画面の一番上に赤い「緊急通報」ボタン（緊急ダイヤラーを直接開く。無い端末では通常の電話）。緊急ダイヤラー（`com.android.phone.EmergencyDialer.DIAL`）と緊急SOS（`android.telephony.action.EMERGENCY_ASSISTANCE`）を実行時に解決して常に許可。
+- エミュレータ確認：ボタン → `com.android.phone/.EmergencyDialer` 表示・制限画面0枚。解除状態での緊急SOS画面・緊急ダイヤラー直接起動も0枚。
+- 実機確認：DEVICE_CHECKLIST P5-7（発信はしない）。

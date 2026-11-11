@@ -24,6 +24,7 @@ import java.util.Locale
  */
 class LockOverlayController(
     private val serviceContext: Context,
+    private val onOpenEmergency: () -> Unit,
     private val onOpenPhone: () -> Unit,
     private val onOpenClock: () -> Unit,
 ) {
@@ -98,14 +99,21 @@ class LockOverlayController(
             addView(text("今はあなたが設定した休息・集中時間です。", 18f))
             addView(until)
             addView(View(ctx), LinearLayout.LayoutParams(1, dp(24)))
+            addView(button("緊急通報", onOpenEmergency, emergency = true))
             addView(button("電話", onOpenPhone))
             addView(button("時計・アラーム", onOpenClock))
         }
     }
 
-    private fun button(label: String, action: () -> Unit) = Button(serviceContext).apply {
+    private fun button(label: String, action: () -> Unit, emergency: Boolean = false) = Button(serviceContext).apply {
         text = label
         isAllCaps = false
+        if (emergency) {
+            // Visually distinct (and first) so it can be found instantly; colour is not the only cue (label).
+            setTextColor(0xFFFFFFFF.toInt())
+            backgroundTintList = android.content.res.ColorStateList.valueOf(0xFFB3261E.toInt())
+            textSize = 18f
+        }
         setOnClickListener { action() }
         layoutParams = LinearLayout.LayoutParams(dp(240), ViewGroup.LayoutParams.WRAP_CONTENT).apply {
             topMargin = dp(8)

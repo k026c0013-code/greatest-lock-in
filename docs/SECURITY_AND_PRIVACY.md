@@ -61,7 +61,7 @@ GLIの「攻撃者」は主に**誘惑に負けた将来の自分**である。�
 
 | 機能 | 要件 | 通常モードでの担保 |
 |---|---|---|
-| 緊急通話 | ロック画面（Keyguard）の緊急通報導線を妨げない | `com.android.systemui`を例外。Keyguard表示中はオーバーレイを出さない（`KeyguardManager.isKeyguardLocked`）。実機検証 |
+| 緊急通話 | どの状態でも緊急通報できる（実装：Keyguard中は制限画面を出さない／制限画面の「緊急通報」ボタン＝`com.android.phone.EmergencyDialer.DIAL`、無ければ通常の電話／緊急ダイヤラー・緊急SOSのアプリを実行時に解決して常に許可／通話中は出さない） | `com.android.systemui`を例外。Keyguard表示中はオーバーレイを出さない（`KeyguardManager.isKeyguardLocked`）。実機検証 |
 | 着信 | 着信UIで応答・拒否できる | 着信UIは既定電話アプリ（InCallService）→例外。**フルスクリーン着信のパッケージを実機確認** |
 | 発信 | ロック中でも電話をかけられる | 制限画面に「電話」ボタン。既定電話アプリは例外 |
 | アラーム | 鳴動・停止・スヌーズできる | 時計アプリ例外。鳴動画面のパッケージを実機確認 |

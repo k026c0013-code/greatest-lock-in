@@ -26,6 +26,8 @@ data class ExemptPackages(
     val transient: Set<String>,
     val dialer: String?,
     val clock: String?,
+    /** Emergency dialer / emergency SOS apps found on this device (always allowed; emergency calls must work). */
+    val emergency: Set<String> = emptySet(),
 )
 
 class ExemptPackageResolver(context: Context) {
@@ -51,6 +53,12 @@ class ExemptPackageResolver(context: Context) {
         val settings = resolveDefault(Intent(Settings.ACTION_SETTINGS))
 
         val platform = PLATFORM_PACKAGES.filter { isInstalledSystemApp(it) }
+        // Emergency calling surfaces differ per vendor (e.g. com.android.phone, Google Safety, Xiaomi SOS):
+        // resolve them through the public intents instead of guessing package names.
+        val emergency = buildSet {
+            addAll(resolveActivities(emergencyDialerIntent()))
+            addAll(resolveActivities(Intent(ACTION_EMERGENCY_ASSISTANCE)))
+        }.filter { isInstalledSystemApp(it) }.toSet()
 
         val allowed = buildSet {
             dialer?.let(::add)
@@ -59,6 +67,7 @@ class ExemptPackageResolver(context: Context) {
             addAll(clockResolvers)
             settings?.let(::add)
             addAll(platform)
+            addAll(emergency)
         }
         val imes = appContext.getSystemService(InputMethodManager::class.java)
             ?.enabledInputMethodList?.map { it.packageName }?.toSet().orEmpty()
@@ -68,8 +77,12 @@ class ExemptPackageResolver(context: Context) {
             transient = setOf(SYSTEM_UI).filter { isInstalledSystemApp(it) }.toSet(),
             dialer = dialer,
             clock = clock ?: clockResolvers.firstOrNull(),
+            emergency = emergency,
         )
     }
+
+    /** Same intent the keyguard's "Emergency call" button uses (AOSP). Not a public SDK constant. */
+    fun emergencyDialerIntent(): Intent = Intent(ACTION_EMERGENCY_DIAL)
 
     private fun resolveDefault(intent: Intent): String? =
         pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName
@@ -89,6 +102,12 @@ class ExemptPackageResolver(context: Context) {
 
     companion object {
         const val SYSTEM_UI = "com.android.systemui"
+
+        /** Action used by the keyguard to open the emergency dialer (AOSP). */
+        const val ACTION_EMERGENCY_DIAL = "com.android.phone.EmergencyDialer.DIAL"
+
+        /** Emergency SOS / assistance screen (AOSP TelephonyManager constant, hidden from the SDK). */
+        const val ACTION_EMERGENCY_ASSISTANCE = "android.telephony.action.EMERGENCY_ASSISTANCE"
 
         /**
          * AOSP platform components (not vendor apps): System UI (status bar, keyguard, emergency affordances),

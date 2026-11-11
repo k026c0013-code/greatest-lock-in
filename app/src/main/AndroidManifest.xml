@@ -21,6 +21,13 @@
         <intent>
             <action android:name="android.settings.SETTINGS" />
         </intent>
+        <!-- Emergency dialer / emergency SOS: always allowed so emergency calls are never covered. -->
+        <intent>
+            <action android:name="com.android.phone.EmergencyDialer.DIAL" />
+        </intent>
+        <intent>
+            <action android:name="android.telephony.action.EMERGENCY_ASSISTANCE" />
+        </intent>
     </queries>
 
     <application

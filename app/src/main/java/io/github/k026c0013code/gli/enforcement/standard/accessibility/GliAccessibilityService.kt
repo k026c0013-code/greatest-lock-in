@@ -59,7 +59,7 @@ class GliAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        overlay = LockOverlayController(this, onOpenPhone = ::openPhone, onOpenClock = ::openClock)
+        overlay = LockOverlayController(this, onOpenEmergency = ::openEmergency, onOpenPhone = ::openPhone, onOpenClock = ::openClock)
         safetyAudio = SafetyAudioMonitor(this, handler) { applyDesired() }.also { it.start() }
         container.standardRestriction.attach(this)
         // Connected while GLI itself is in front: no window event will tell us, so use the activity's flag.
@@ -143,13 +143,17 @@ class GliAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Emergency dialer first; if a vendor build lacks it, fall back to the normal dialer (110/119 still work). */
+    private fun openEmergency() {
+        if (!launch(container.exemptResolver.emergencyDialerIntent())) launch(Intent(Intent.ACTION_DIAL))
+    }
+
     private fun openPhone() = launch(Intent(Intent.ACTION_DIAL))
 
     private fun openClock() = launch(Intent(AlarmClock.ACTION_SHOW_ALARMS))
 
-    private fun launch(intent: Intent) {
-        runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-    }
+    private fun launch(intent: Intent): Boolean =
+        runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
     override fun onInterrupt() = Unit
 

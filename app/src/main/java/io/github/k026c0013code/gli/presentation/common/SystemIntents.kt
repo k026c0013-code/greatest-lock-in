@@ -52,7 +52,8 @@ fun allowedAppLabels(ctx: Context, resolver: ExemptPackageResolver): List<String
     return buildList {
         label(e.dialer)?.let { add("電話：$it") }
         label(e.clock)?.let { add("時計・アラーム：$it") }
-        add("ロック画面と緊急通報")
+        add("緊急通報（制限画面の「緊急通報」ボタン、ロック画面、電源メニュー・緊急SOS）")
+        add("ロック画面")
         add("着信中・通話中・アラーム鳴動中は制限しません")
         add("通知パネル（開いた直後の数秒）")
         add("端末の設定アプリ")
