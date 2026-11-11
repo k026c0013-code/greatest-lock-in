@@ -29,6 +29,8 @@ class RoomScheduleRepository(private val dao: ScheduleDao) : ScheduleRepository 
     override suspend fun delete(id: Long) {
         dao.delete(id)
     }
+
+    override suspend fun deleteAll() = dao.deleteAll()
 }
 
 class RoomEventLogRepository(private val dao: LockEventDao) : EventLogRepository {

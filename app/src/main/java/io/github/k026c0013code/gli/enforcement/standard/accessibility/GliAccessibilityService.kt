@@ -48,6 +48,8 @@ class GliAccessibilityService : AccessibilityService() {
                 // Never draw over the lock screen: the keyguard's emergency-call affordance must stay usable.
                 Intent.ACTION_SCREEN_OFF -> overlay.hide()
                 Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON -> {
+                    // Default phone/clock may have changed while the screen was off: re-resolve lazily.
+                    container.exemptResolver.invalidate()
                     lateBoundaryCheck(force = true)
                     applyDesired()
                 }
@@ -92,6 +94,12 @@ class GliAccessibilityService : AccessibilityService() {
         }
         foreground = pkg
         lateBoundaryCheck(force = false)
+        applyDesired()
+    }
+
+    /** GLI's own activity is in front (main thread). */
+    fun onOwnUiResumed() {
+        foreground = packageName
         applyDesired()
     }
 

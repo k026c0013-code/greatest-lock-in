@@ -35,6 +35,9 @@ class FakeScheduleRepository : ScheduleRepository {
     override suspend fun delete(id: Long) {
         rows.value = rows.value - id
     }
+    override suspend fun deleteAll() {
+        rows.value = emptyMap()
+    }
 }
 
 class FakeEventLog : EventLogRepository {

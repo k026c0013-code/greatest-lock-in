@@ -10,6 +10,7 @@ import io.github.k026c0013code.gli.domain.port.TimeSource
 import io.github.k026c0013code.gli.domain.repository.EventLogRepository
 import io.github.k026c0013code.gli.domain.repository.ScheduleRepository
 import io.github.k026c0013code.gli.domain.repository.SettingsRepository
+import io.github.k026c0013code.gli.domain.usecase.DataReset
 import io.github.k026c0013code.gli.domain.usecase.ReconcileTrigger
 import io.github.k026c0013code.gli.domain.usecase.ScheduleCoordinator
 import io.github.k026c0013code.gli.domain.usecase.ScheduleEditor
@@ -69,6 +70,12 @@ class AppContainer(context: Context) {
 
     val scheduleEditor: ScheduleEditor by lazy {
         ScheduleEditor(scheduleRepository, eventLogRepository, timeSource) {
+            coordinator.reconcile(ReconcileTrigger.SCHEDULE_CHANGED)
+        }
+    }
+
+    val dataReset: DataReset by lazy {
+        DataReset(scheduleRepository, eventLogRepository, settingsRepository, timeSource) {
             coordinator.reconcile(ReconcileTrigger.SCHEDULE_CHANGED)
         }
     }

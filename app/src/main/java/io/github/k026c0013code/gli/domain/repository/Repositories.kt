@@ -15,6 +15,7 @@ interface ScheduleRepository {
     /** Inserts when `id == 0`, otherwise updates. Returns the row id. */
     suspend fun save(schedule: LockSchedule): Long
     suspend fun delete(id: Long)
+    suspend fun deleteAll()
 }
 
 interface EventLogRepository {

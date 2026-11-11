@@ -58,6 +58,14 @@ class StandardRestrictionController(context: Context) : RestrictionController {
         if (serviceRef?.get() === service) serviceRef = null
     }
 
+    /**
+     * Called by MainActivity.onResume. The accessibility event for our own activity is not always delivered
+     * (e.g. the service connected while GLI was already in front), so GLI tells the service directly.
+     */
+    fun onOwnUiResumed() {
+        serviceRef?.get()?.onOwnUiResumed()
+    }
+
     override fun capabilities(): RestrictionCapabilities {
         val missing = buildSet {
             if (!isEnabledInSettings()) add(DegradationReason.ACCESSIBILITY_DISABLED)

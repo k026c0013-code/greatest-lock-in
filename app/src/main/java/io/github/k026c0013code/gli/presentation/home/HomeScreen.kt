@@ -39,8 +39,9 @@ fun HomeScreen(
     viewModel: HomeViewModel,
     onAddSchedule: () -> Unit,
     onEditSchedule: (Long) -> Unit,
-    onOpenAbout: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenHistory: () -> Unit,
+    onOpenSetup: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
 ) {
@@ -56,7 +57,7 @@ fun HomeScreen(
                 title = { Text("Greatest Lock-in") },
                 actions = {
                     TextButton(onClick = onOpenHistory) { Text("履歴") }
-                    TextButton(onClick = onOpenAbout) { Text("情報") }
+                    TextButton(onClick = onOpenSettings) { Text("設定") }
                 },
             )
         },
@@ -68,6 +69,16 @@ fun HomeScreen(
             contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            if (!state.loading && !state.settings.onboardingCompleted) {
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("初回セットアップが完了していません", style = MaterialTheme.typography.titleSmall)
+                            Button(onClick = onOpenSetup) { Text("セットアップを続ける") }
+                        }
+                    }
+                }
+            }
             item { StatusCard(state) }
             item { DiagnosticsCard(state, onOpenExactAlarmSettings, onOpenAccessibilitySettings) }
             item {
