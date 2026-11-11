@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Greatest Lock-in</string>
+    <string name="a11y_label">Greatest Lock-in アプリ制限</string>
+    <string name="a11y_summary">あなたが設定したロック時間中、通常のアプリの前に制限画面を表示します。</string>
+    <string name="a11y_description">あなたが設定したロック時間中だけ、通常のアプリの前に制限画面を表示するために使います。
+
+取得するのは「いま前面に出たアプリの識別子（パッケージ名）」だけです。画面の文字・入力した文字・通知の内容・パスワード・スクリーンショットは取得しません。情報は端末の外へ送信せず、保存もしません。
+
+電話・時計（アラーム）・ロック画面と緊急通報は制限しません。</string>
 </resources>

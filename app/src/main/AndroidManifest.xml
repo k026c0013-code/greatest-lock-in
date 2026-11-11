@@ -10,6 +10,19 @@
     <!-- Exact boundary times. Special access: the user grants it in Settings; denied by default (ADR-005). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
+    <!-- Package visibility without QUERY_ALL_PACKAGES: only what is needed to find the default phone/clock/settings. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SHOW_ALARMS" />
+        </intent>
+        <intent>
+            <action android:name="android.settings.SETTINGS" />
+        </intent>
+    </queries>
+
     <application
         android:name=".GliApplication"
         android:allowBackup="false"
@@ -46,6 +59,23 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <!--
+            Standard-mode restriction (ADR-006). The user enables it in Settings > Accessibility.
+            Reads only the foreground package name; canRetrieveWindowContent=false (see xml/accessibility_service).
+        -->
+        <service
+            android:name=".enforcement.standard.accessibility.GliAccessibilityService"
+            android:exported="false"
+            android:label="@string/a11y_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service" />
+        </service>
     </application>
 
 </manifest>

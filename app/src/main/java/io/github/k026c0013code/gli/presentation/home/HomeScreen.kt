@@ -42,6 +42,7 @@ fun HomeScreen(
     onOpenAbout: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Re-evaluate every time the screen is shown (FR-004), e.g. after returning from the permission screen.
@@ -68,7 +69,7 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { StatusCard(state) }
-            item { DiagnosticsCard(state, onOpenExactAlarmSettings) }
+            item { DiagnosticsCard(state, onOpenExactAlarmSettings, onOpenAccessibilitySettings) }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
@@ -146,7 +147,11 @@ private fun StatusCard(state: HomeUiState) {
 }
 
 @Composable
-private fun DiagnosticsCard(state: HomeUiState, onOpenExactAlarmSettings: () -> Unit) {
+private fun DiagnosticsCard(
+    state: HomeUiState,
+    onOpenExactAlarmSettings: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit,
+) {
     val status = state.status ?: return
     val exactDenied = DegradationReason.EXACT_ALARM_DENIED in status.reasons
     val zone = java.time.ZoneId.systemDefault()
@@ -173,7 +178,16 @@ private fun DiagnosticsCard(state: HomeUiState, onOpenExactAlarmSettings: () -> 
                 },
                 style = MaterialTheme.typography.bodySmall,
             )
-            Text("アプリ制限機能：今後のバージョンで追加されます（現在は制限していません）", style = MaterialTheme.typography.bodySmall)
+            when {
+                DegradationReason.ACCESSIBILITY_DISABLED in status.reasons -> {
+                    Text("✕ アプリ制限機能（ユーザー補助）：オフ", style = MaterialTheme.typography.bodyMedium)
+                    Text("オンにしないと、ロック時間中もアプリを制限できません。", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onOpenAccessibilitySettings) { Text("ユーザー補助の設定を開く") }
+                }
+                DegradationReason.ACCESSIBILITY_NOT_CONNECTED in status.reasons ->
+                    Text("△ アプリ制限機能：オンですが動作していません（端末の電池・自動起動設定を確認）", style = MaterialTheme.typography.bodyMedium)
+                else -> Text("✓ アプリ制限機能：動作中", style = MaterialTheme.typography.bodyMedium)
+            }
         }
     }
 }

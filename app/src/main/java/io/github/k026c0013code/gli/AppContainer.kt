@@ -15,6 +15,8 @@ import io.github.k026c0013code.gli.domain.usecase.ScheduleCoordinator
 import io.github.k026c0013code.gli.domain.usecase.ScheduleEditor
 import io.github.k026c0013code.gli.enforcement.api.RestrictionController
 import io.github.k026c0013code.gli.enforcement.deviceowner.DeviceOwnerRestrictionController
+import io.github.k026c0013code.gli.enforcement.standard.StandardRestrictionController
+import io.github.k026c0013code.gli.enforcement.standard.exempt.ExemptPackageResolver
 import io.github.k026c0013code.gli.system.alarm.AndroidAlarmScheduler
 import io.github.k026c0013code.gli.system.permission.AndroidCapabilityPort
 import kotlinx.coroutines.CoroutineScope
@@ -40,9 +42,19 @@ class AppContainer(context: Context) {
     val settingsRepository: SettingsRepository by lazy { DataStoreSettingsRepository(appContext) }
 
     val alarmScheduler: AndroidAlarmScheduler by lazy { AndroidAlarmScheduler(appContext) }
-    val capabilityPort: AndroidCapabilityPort by lazy { AndroidCapabilityPort(appContext, settingsRepository) }
+    val exemptResolver: ExemptPackageResolver by lazy { ExemptPackageResolver(appContext) }
+    val standardRestriction: StandardRestrictionController by lazy { StandardRestrictionController(appContext) }
 
-    /** Single entry point for re-evaluation (ARCHITECTURE §4). The restriction controller arrives in Phase 6. */
+    val capabilityPort: AndroidCapabilityPort by lazy {
+        AndroidCapabilityPort(
+            context = appContext,
+            settings = settingsRepository,
+            accessibilityEnabled = { standardRestriction.isEnabledInSettings() },
+            accessibilityConnected = { standardRestriction.isConnected },
+        )
+    }
+
+    /** Single entry point for re-evaluation (ARCHITECTURE §4). MVP uses the standard (accessibility) mode only. */
     val coordinator: ScheduleCoordinator by lazy {
         ScheduleCoordinator(
             schedules = scheduleRepository,
@@ -51,7 +63,7 @@ class AppContainer(context: Context) {
             alarm = alarmScheduler,
             capabilities = capabilityPort,
             time = timeSource,
-            restriction = { null },
+            restriction = { standardRestriction },
         )
     }
 
