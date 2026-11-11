@@ -55,7 +55,8 @@
   - WorkManager／定期ポーリング：時刻精度不足、原典で禁止。
 
 ## ADR-006 通常モードの制限方式
-- 状態：Proposed（Phase 5の実機PoCで確定）
+- 状態：**Accepted（Phase 5、エミュレータ API 36 で検証。HyperOS 実機は DEVICE_CHECKLIST P5）**
+- 追記（Phase 5）：表示判定は `CoverPolicy` に集約。安全条件（Keyguard 中／通話・着信・アラーム鳴動中〔`SafetyAudioMonitor`：AudioManager のモードと再生用途のみ、権限不要〕／System UI 表示直後8秒）は常に制限より優先。System UI を単純に無視すると着信ポップアップが制限画面の下に隠れることを実測したため（R-025）。`performGlobalAction(HOME)` 併用は不要と判断（オーバーレイ単独で遮断できた）。
 - 決定：AccessibilityService（`typeWindowStateChanged` のみ、`canRetrieveWindowContent=false`）でイベントの `packageName` を受け、例外以外なら `TYPE_ACCESSIBILITY_OVERLAY` の全画面ウィンドウを1枚表示する。
 - 根拠：`TYPE_ACCESSIBILITY_OVERLAY` は「接続済みAccessibilityServiceだけが重ねられる、ユーザー操作を遮るためのウィンドウ」[公式]。`SYSTEM_ALERT_WINDOW` 不要。
 - Phase 5で比較検証する補助策：`performGlobalAction(GLOBAL_ACTION_HOME)` [公式に存在] で対象アプリを背面へ送る方式との併用。ランチャー遮断（Q-2）と組み合わせると挙動が変わるため実機で決める。
@@ -71,6 +72,7 @@
   - GLI自身：中立扱い（自己ループ防止）
   - Xiaomi固有のシステムパッケージ（例：セキュリティ・電話の着信画面など）は**Phase 5の実機観測で特定し、パッケージ名・HyperOSバージョン・理由をこのADRに追記**してから許可する。
 - 理由：原典 FR-006。
+- 追記（Phase 5、エミュレータ観測）：既定電話 `com.google.android.dialer`、時計 `com.google.android.deskclock`、設定 `com.android.settings`、緊急ダイヤラー `com.google.android.apps.safetyhub`（例外リスト外。Keyguard 規則で保護されるため追加不要）。`com.android.systemui` は例外ではなく transient（前面判定を変えず一時退避）として扱う。Xiaomi 実機のパッケージは P5 で記録する。
 
 ## ADR-008 Direct Boot
 - 状態：Proposed

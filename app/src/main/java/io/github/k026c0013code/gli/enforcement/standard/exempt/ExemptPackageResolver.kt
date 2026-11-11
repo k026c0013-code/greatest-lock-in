@@ -18,6 +18,12 @@ data class ExemptPackages(
     val allowed: Set<String>,
     /** Ignored entirely (do not change the "current foreground"): IMEs and GLI itself. */
     val neutral: Set<String>,
+    /**
+     * System UI surfaces (heads-up, shade, quick settings) that sit *above* apps and the overlay and disappear
+     * without a new foreground event. They must neither hide the overlay nor become "the foreground app",
+     * otherwise dismissing a heads-up would leave the blocked app uncovered (found in Phase 5 testing).
+     */
+    val transient: Set<String>,
     val dialer: String?,
     val clock: String?,
 )
@@ -57,8 +63,9 @@ class ExemptPackageResolver(context: Context) {
         val imes = appContext.getSystemService(InputMethodManager::class.java)
             ?.enabledInputMethodList?.map { it.packageName }?.toSet().orEmpty()
         return ExemptPackages(
-            allowed = allowed,
+            allowed = allowed - SYSTEM_UI,
             neutral = imes + appContext.packageName,
+            transient = setOf(SYSTEM_UI).filter { isInstalledSystemApp(it) }.toSet(),
             dialer = dialer,
             clock = clock ?: clockResolvers.firstOrNull(),
         )
@@ -81,6 +88,8 @@ class ExemptPackageResolver(context: Context) {
     }
 
     companion object {
+        const val SYSTEM_UI = "com.android.systemui"
+
         /**
          * AOSP platform components (not vendor apps): System UI (status bar, keyguard, emergency affordances),
          * telephony (emergency dialer, call UI plumbing) and telecom. Kept only when present as system apps.

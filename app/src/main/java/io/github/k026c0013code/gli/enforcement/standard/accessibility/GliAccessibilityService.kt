@@ -6,6 +6,9 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.provider.AlarmClock
 import android.view.accessibility.AccessibilityEvent
 import io.github.k026c0013code.gli.GliApplication
@@ -13,6 +16,7 @@ import io.github.k026c0013code.gli.MainActivity
 import io.github.k026c0013code.gli.domain.usecase.ReconcileTrigger
 import io.github.k026c0013code.gli.domain.usecase.ScheduleCoordinator
 import io.github.k026c0013code.gli.enforcement.api.ApplyResult
+import io.github.k026c0013code.gli.enforcement.standard.CoverPolicy
 import io.github.k026c0013code.gli.enforcement.standard.overlay.LockOverlayController
 import kotlinx.coroutines.launch
 
@@ -31,6 +35,13 @@ class GliAccessibilityService : AccessibilityService() {
     private var foreground: String? = null
     private var lastLateCheckMs = 0L
 
+    private val handler = Handler(Looper.getMainLooper())
+    private lateinit var safetyAudio: SafetyAudioMonitor
+
+    /** After a System UI surface (heads-up, shade) appears the overlay steps aside until this time. */
+    private var suspendedUntilMs = 0L
+    private val reapply = Runnable { applyDesired() }
+
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
@@ -47,6 +58,7 @@ class GliAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         overlay = LockOverlayController(this, onOpenPhone = ::openPhone, onOpenClock = ::openClock)
+        safetyAudio = SafetyAudioMonitor(this, handler) { applyDesired() }.also { it.start() }
         container.standardRestriction.attach(this)
         registerReceiver(
             screenReceiver,
@@ -65,8 +77,18 @@ class GliAccessibilityService : AccessibilityService() {
         if (pkg == packageName) {
             // Our own overlay also produces events: only GLI's real UI counts as "GLI is in front" (no loop).
             if (event.className?.toString() != MainActivity::class.java.name) return
-        } else if (pkg in container.exemptResolver.get().neutral) {
-            return
+        } else {
+            val exempt = container.exemptResolver.get()
+            if (pkg in exempt.neutral) return
+            if (pkg in exempt.transient) {
+                // Heads-up / shade: step aside so it stays usable, keep the foreground unchanged, and re-check later
+                // because dismissing a heads-up produces no new foreground event.
+                suspendedUntilMs = SystemClock.uptimeMillis() + TRANSIENT_SUSPEND_MS
+                handler.removeCallbacks(reapply)
+                handler.postDelayed(reapply, TRANSIENT_SUSPEND_MS + 100)
+                applyDesired()
+                return
+            }
         }
         foreground = pkg
         lateBoundaryCheck(force = false)
@@ -78,9 +100,17 @@ class GliAccessibilityService : AccessibilityService() {
         if (!::overlay.isInitialized) return ApplyResult.NotApplied(emptySet())
         val desired = container.standardRestriction.desired.value
         val keyguardLocked = getSystemService(KeyguardManager::class.java)?.isKeyguardLocked == true
-        val fg = foreground
-        val exempt = container.exemptResolver.get().allowed + packageName
-        val shouldCover = desired.required && !keyguardLocked && (fg == null || fg !in exempt)
+        val shouldCover = CoverPolicy.shouldCover(
+            CoverPolicy.Input(
+                lockRequired = desired.required,
+                keyguardLocked = keyguardLocked,
+                // Safety first: never cover while a call rings / is active or an alarm sounds (D-5).
+                safetyCritical = ::safetyAudio.isInitialized && safetyAudio.isSafetyCritical(),
+                suspendedForSystemUi = SystemClock.uptimeMillis() < suspendedUntilMs,
+                foreground = foreground,
+                allowed = container.exemptResolver.get().allowed + packageName,
+            ),
+        )
         if (!shouldCover) {
             overlay.hide()
             return ApplyResult.Applied
@@ -125,9 +155,15 @@ class GliAccessibilityService : AccessibilityService() {
 
     private var disconnected = false
 
+    private companion object {
+        const val TRANSIENT_SUSPEND_MS = 8_000L
+    }
+
     private fun disconnect() {
         if (disconnected) return
         disconnected = true
+        handler.removeCallbacks(reapply)
+        if (::safetyAudio.isInitialized) safetyAudio.stop()
         if (::overlay.isInitialized) overlay.hide()
         runCatching { unregisterReceiver(screenReceiver) }
         container.standardRestriction.detach(this)
