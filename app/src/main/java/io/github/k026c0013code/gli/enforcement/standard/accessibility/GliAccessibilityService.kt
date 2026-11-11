@@ -9,7 +9,7 @@ import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.provider.AlarmClock
+import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import io.github.k026c0013code.gli.GliApplication
 import io.github.k026c0013code.gli.MainActivity
@@ -45,10 +45,17 @@ class GliAccessibilityService : AccessibilityService() {
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
+                // Power menu (shutdown / restart / emergency) must never be covered: it is drawn by the system
+                // below the accessibility-overlay layer and produces no window event we can rely on (found
+                // 2026-11-11). The platform announces it with reason "globalactions".
+                @Suppress("DEPRECATION")
+                Intent.ACTION_CLOSE_SYSTEM_DIALOGS -> if (intent.getStringExtra("reason") == "globalactions") {
+                    suspendFor(POWER_MENU_SUSPEND_MS)
+                }
                 // Never draw over the lock screen: the keyguard's emergency-call affordance must stay usable.
                 Intent.ACTION_SCREEN_OFF -> overlay.hide()
                 Intent.ACTION_USER_PRESENT, Intent.ACTION_SCREEN_ON -> {
-                    // Default phone/clock may have changed while the screen was off: re-resolve lazily.
+                    // The default phone app may have changed while the screen was off: re-resolve lazily.
                     container.exemptResolver.invalidate()
                     lateBoundaryCheck(force = true)
                     applyDesired()
@@ -59,7 +66,7 @@ class GliAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
-        overlay = LockOverlayController(this, onOpenEmergency = ::openEmergency, onOpenPhone = ::openPhone, onOpenClock = ::openClock)
+        overlay = LockOverlayController(this, useApplicationOverlay = { Settings.canDrawOverlays(this) }, onOpenEmergency = ::openEmergency, onOpenPhone = ::openPhone)
         safetyAudio = SafetyAudioMonitor(this, handler) { applyDesired() }.also { it.start() }
         container.standardRestriction.attach(this)
         // Connected while GLI itself is in front: no window event will tell us, so use the activity's flag.
@@ -70,7 +77,11 @@ class GliAccessibilityService : AccessibilityService() {
                 addAction(Intent.ACTION_SCREEN_OFF)
                 addAction(Intent.ACTION_SCREEN_ON)
                 addAction(Intent.ACTION_USER_PRESENT)
+                @Suppress("DEPRECATION")
+                addAction(Intent.ACTION_CLOSE_SYSTEM_DIALOGS)
             },
+            // Not exported: only the system can deliver these, so another app cannot fake "globalactions" to lift the lock.
+            RECEIVER_NOT_EXPORTED,
         )
         container.appScope.launch { container.coordinator.reconcile(ReconcileTrigger.A11Y_CONNECTED) }
     }
@@ -85,17 +96,23 @@ class GliAccessibilityService : AccessibilityService() {
             val exempt = container.exemptResolver.get()
             if (pkg in exempt.neutral) return
             if (pkg in exempt.transient) {
-                // Heads-up / shade: step aside so it stays usable, keep the foreground unchanged, and re-check later
-                // because dismissing a heads-up produces no new foreground event.
-                suspendedUntilMs = SystemClock.uptimeMillis() + TRANSIENT_SUSPEND_MS
-                handler.removeCallbacks(reapply)
-                handler.postDelayed(reapply, TRANSIENT_SUSPEND_MS + 100)
-                applyDesired()
+                // System UI (shade, heads-up, power menu) never changes "the foreground app".
+                // With the application-overlay type it is drawn above our window anyway; only the accessibility
+                // fallback, which would cover it, needs to step aside for a while.
+                if (!overlay.isBelowSystemUi && !Settings.canDrawOverlays(this)) suspendFor(TRANSIENT_SUSPEND_MS)
                 return
             }
         }
         foreground = pkg
         lateBoundaryCheck(force = false)
+        applyDesired()
+    }
+
+    /** Steps the overlay aside for [ms] (never shortens an existing suspension), then re-checks. */
+    private fun suspendFor(ms: Long) {
+        suspendedUntilMs = maxOf(suspendedUntilMs, SystemClock.uptimeMillis() + ms)
+        handler.removeCallbacks(reapply)
+        handler.postAtTime(reapply, suspendedUntilMs + 100)
         applyDesired()
     }
 
@@ -114,7 +131,7 @@ class GliAccessibilityService : AccessibilityService() {
             CoverPolicy.Input(
                 lockRequired = desired.required,
                 keyguardLocked = keyguardLocked,
-                // Safety first: never cover while a call rings / is active or an alarm sounds (D-5).
+                // Safety first: never cover while a call is ringing or an alarm is sounding (D-5).
                 safetyCritical = ::safetyAudio.isInitialized && safetyAudio.isSafetyCritical(),
                 suspendedForSystemUi = SystemClock.uptimeMillis() < suspendedUntilMs,
                 foreground = foreground,
@@ -150,8 +167,6 @@ class GliAccessibilityService : AccessibilityService() {
 
     private fun openPhone() = launch(Intent(Intent.ACTION_DIAL))
 
-    private fun openClock() = launch(Intent(AlarmClock.ACTION_SHOW_ALARMS))
-
     private fun launch(intent: Intent): Boolean =
         runCatching { startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
 
@@ -171,6 +186,7 @@ class GliAccessibilityService : AccessibilityService() {
 
     private companion object {
         const val TRANSIENT_SUSPEND_MS = 8_000L
+        const val POWER_MENU_SUSPEND_MS = 30_000L
     }
 
     private fun disconnect() {

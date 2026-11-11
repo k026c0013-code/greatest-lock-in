@@ -16,6 +16,8 @@ enum class DegradationReason {
     ACCESSIBILITY_DISABLED,
     ACCESSIBILITY_NOT_CONNECTED,
     OVERLAY_FAILED,
+    /** "他のアプリの上に重ねて表示" not granted: the fallback overlay may cover the power menu / heads-ups. */
+    OVERLAY_PERMISSION_DENIED,
     NO_ENABLED_SCHEDULE,
     ONBOARDING_INCOMPLETE,
     DEVICE_OWNER_NOT_PROVISIONED,

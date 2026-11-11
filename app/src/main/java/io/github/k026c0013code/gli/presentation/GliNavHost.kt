@@ -90,6 +90,7 @@ fun GliNavHost() {
                 onOpenSetup = { nav.navigate(Routes.ONBOARDING) },
                 onOpenExactAlarmSettings = { SystemIntents.open(ctx, SystemIntents.exactAlarm(ctx)) },
                 onOpenAccessibilitySettings = { SystemIntents.open(ctx, SystemIntents.accessibility()) },
+                onOpenOverlaySettings = { SystemIntents.open(ctx, SystemIntents.overlay(ctx)) },
             )
         }
         composable(

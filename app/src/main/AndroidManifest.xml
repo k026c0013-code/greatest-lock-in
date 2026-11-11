@@ -9,17 +9,17 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Exact boundary times. Special access: the user grants it in Settings; denied by default (ADR-005). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+    <!--
+        Draw the restriction screen as TYPE_APPLICATION_OVERLAY: the platform keeps that layer BELOW the keyguard,
+        power menu, notification shade and call/alarm heads-ups, so safety surfaces cannot be covered (ADR-006 rev.).
+        Granted by the user in Settings ("他のアプリの上に重ねて表示").
+    -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
-    <!-- Package visibility without QUERY_ALL_PACKAGES: only what is needed to find the default phone/clock/settings. -->
+    <!-- Package visibility without QUERY_ALL_PACKAGES: only what is needed to find the phone and emergency apps. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.DIAL" />
-        </intent>
-        <intent>
-            <action android:name="android.intent.action.SHOW_ALARMS" />
-        </intent>
-        <intent>
-            <action android:name="android.settings.SETTINGS" />
         </intent>
         <!-- Emergency dialer / emergency SOS: always allowed so emergency calls are never covered. -->
         <intent>

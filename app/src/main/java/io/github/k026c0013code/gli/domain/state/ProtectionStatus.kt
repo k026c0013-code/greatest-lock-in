@@ -23,6 +23,7 @@ data class CapabilitySnapshot(
     val accessibilityEnabled: Boolean,
     val accessibilityConnected: Boolean,
     val onboardingCompleted: Boolean,
+    val overlayPermitted: Boolean = true,
 )
 
 /** Result of the most recent attempt to apply the desired lock state. */
@@ -64,6 +65,7 @@ object ProtectionStatusDeriver {
                 add(DegradationReason.ACCESSIBILITY_NOT_CONNECTED)
             }
             if (outcome == ApplyOutcome.OVERLAY_FAILED) add(DegradationReason.OVERLAY_FAILED)
+            if (!caps.overlayPermitted) add(DegradationReason.OVERLAY_PERMISSION_DENIED)
             if (!hasEnabledSchedule) add(DegradationReason.NO_ENABLED_SCHEDULE)
         }
         val mode = if (caps.accessibilityEnabled) EnforcementMode.STANDARD else EnforcementMode.UNAVAILABLE

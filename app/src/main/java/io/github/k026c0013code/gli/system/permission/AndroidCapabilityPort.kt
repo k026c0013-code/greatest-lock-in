@@ -2,6 +2,7 @@ package io.github.k026c0013code.gli.system.permission
 
 import android.app.AlarmManager
 import android.content.Context
+import android.provider.Settings
 import io.github.k026c0013code.gli.domain.port.CapabilityPort
 import io.github.k026c0013code.gli.domain.repository.SettingsRepository
 import io.github.k026c0013code.gli.domain.state.CapabilitySnapshot
@@ -18,7 +19,8 @@ class AndroidCapabilityPort(
     private val accessibilityConnected: () -> Boolean = { false },
 ) : CapabilityPort {
 
-    private val alarmManager = context.applicationContext.getSystemService(AlarmManager::class.java)
+    private val appContext = context.applicationContext
+    private val alarmManager = appContext.getSystemService(AlarmManager::class.java)
 
     fun canScheduleExactAlarms(): Boolean = alarmManager.canScheduleExactAlarms()
 
@@ -27,5 +29,6 @@ class AndroidCapabilityPort(
         accessibilityEnabled = accessibilityEnabled(),
         accessibilityConnected = accessibilityConnected(),
         onboardingCompleted = settings.settings.first().onboardingCompleted,
+        overlayPermitted = Settings.canDrawOverlays(appContext),
     )
 }

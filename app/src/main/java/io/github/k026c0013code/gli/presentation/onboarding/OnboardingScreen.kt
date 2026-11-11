@@ -52,6 +52,7 @@ data class OnboardingState(val status: ProtectionStatus? = null, val scheduleCou
     val accessibilityOk get() = status != null &&
         DegradationReason.ACCESSIBILITY_DISABLED !in status.reasons &&
         DegradationReason.ACCESSIBILITY_NOT_CONNECTED !in status.reasons
+    val overlayOk get() = status != null && DegradationReason.OVERLAY_PERMISSION_DENIED !in status.reasons
 }
 
 class OnboardingViewModel(
@@ -92,7 +93,8 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, allowedApps: List<String>, 
     var understood by rememberSaveable { mutableStateOf(false) }
     var batteryChecked by rememberSaveable { mutableStateOf(false) }
     var exemptChecked by rememberSaveable { mutableStateOf(false) }
-    val canFinish = understood && state.exactAlarmOk && state.accessibilityOk && batteryChecked && exemptChecked
+    val canFinish = understood && state.exactAlarmOk && state.accessibilityOk && state.overlayOk &&
+        batteryChecked && exemptChecked
 
     Scaffold(topBar = { TopAppBar(title = { Text("はじめに") }) }) { padding ->
         Column(
@@ -106,7 +108,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, allowedApps: List<String>, 
             Step("1. Greatest Lock-in について", done = understood) {
                 Text("あなたが決めた時間帯（例：休息時間）に、通常のアプリを自動で制限します。開始と終了は時刻どおりに自動で切り替わります。")
                 Text("これは「通常保護（ベストエフォート）」です。端末の設定からこの機能をオフにしたり、アプリを削除したりすれば解除できます。完全に解除できない仕組みではありません。")
-                Text("電話・時計（アラーム）・ロック画面と緊急通報は制限しません。")
+                Text("ロック中に使えるのは電話と緊急通報だけです。時計・設定・メッセージ等は使えません（鳴っているアラームは止められます）。アラームはロック開始前に設定してください。")
                 CheckRow("理解しました", understood) { understood = it }
             }
             Step("2. スケジュール（あとからでも可）", done = state.scheduleCount > 0) {
@@ -135,6 +137,12 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, allowedApps: List<String>, 
                     }
                 }
             }
+            Step("4b. 他のアプリの上に重ねて表示", done = state.overlayOk) {
+                Text("制限画面を表示するために使います。この方式だと、電源メニュー・通知・着信の表示が必ず制限画面より上に出るため、緊急時や電源操作を妨げません。")
+                if (!state.overlayOk) {
+                    Button(onClick = { SystemIntents.open(ctx, SystemIntents.overlay(ctx)) }) { Text("設定を開いて許可する") }
+                }
+            }
             Step("5. 電池と自動起動（Xiaomi / HyperOS）", done = batteryChecked) {
                 Text("HyperOS などでは、電池の節約のためにアプリが止められ、時刻どおりに切り替わらないことがあります。")
                 Text("・アプリ情報 →「自動起動」をオン")
@@ -148,18 +156,15 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, allowedApps: List<String>, 
             }
             Step("6. 常に使える機能の確認", done = exemptChecked) {
                 allowedApps.forEach { Text("・$it") }
-                Text("下のボタンで電話と時計が開けることを確かめてください。")
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { SystemIntents.open(ctx, SystemIntents.dial()) }) { Text("電話を開く") }
-                    OutlinedButton(onClick = { SystemIntents.open(ctx, SystemIntents.alarms()) }) { Text("時計を開く") }
-                }
-                CheckRow("電話と時計が開けることを確認しました", exemptChecked) { exemptChecked = it }
+                Text("下のボタンで電話が開けることを確かめてください。")
+                OutlinedButton(onClick = { SystemIntents.open(ctx, SystemIntents.dial()) }) { Text("電話を開く") }
+                CheckRow("電話が開けることを確認しました", exemptChecked) { exemptChecked = it }
             }
             Button(onClick = { viewModel.complete(onFinished) }, enabled = canFinish, modifier = Modifier.fillMaxWidth()) {
                 Text("セットアップを完了")
             }
             if (!canFinish) {
-                Text("1・3・4・5・6 が完了すると押せるようになります。", style = MaterialTheme.typography.bodySmall)
+                Text("1・3・4・4b・5・6 が完了すると押せるようになります。", style = MaterialTheme.typography.bodySmall)
             }
         }
     }

@@ -22,6 +22,7 @@ object StatusTexts {
         DegradationReason.ACCESSIBILITY_DISABLED -> "アプリ制限機能（ユーザー補助）がオフです"
         DegradationReason.ACCESSIBILITY_NOT_CONNECTED -> "アプリ制限機能（ユーザー補助）が動いていません"
         DegradationReason.OVERLAY_FAILED -> "制限画面を表示できませんでした"
+        DegradationReason.OVERLAY_PERMISSION_DENIED -> "「他のアプリの上に重ねて表示」が未許可です（電源メニュー等が制限画面に隠れるおそれ）"
         DegradationReason.NO_ENABLED_SCHEDULE -> "有効なスケジュールがありません"
         DegradationReason.ONBOARDING_INCOMPLETE -> "初回セットアップが完了していません"
         DegradationReason.DEVICE_OWNER_NOT_PROVISIONED -> "管理対象モードは設定されていません"

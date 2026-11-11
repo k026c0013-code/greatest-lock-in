@@ -81,6 +81,12 @@ class ProtectionStatusDeriverTest {
         assertEquals(EnforcementState.DEGRADED, s.enforcement)
     }
 
+    @Test fun `missing draw-over-apps permission is DEGRADED never ACTIVE`() {
+        val s = derive(INSIDE_SCHEDULE, allGood.copy(overlayPermitted = false))
+        assertEquals(EnforcementState.DEGRADED, s.enforcement)
+        assertEquals(setOf(DegradationReason.OVERLAY_PERMISSION_DENIED), s.reasons)
+    }
+
     @Test fun `overlay failure is DEGRADED with reason`() {
         val s = derive(INSIDE_SCHEDULE, outcome = ApplyOutcome.OVERLAY_FAILED)
         assertEquals(EnforcementState.DEGRADED, s.enforcement)

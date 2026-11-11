@@ -44,6 +44,7 @@ fun HomeScreen(
     onOpenSetup: () -> Unit,
     onOpenExactAlarmSettings: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
+    onOpenOverlaySettings: () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     // Re-evaluate every time the screen is shown (FR-004), e.g. after returning from the permission screen.
@@ -80,7 +81,7 @@ fun HomeScreen(
                 }
             }
             item { StatusCard(state) }
-            item { DiagnosticsCard(state, onOpenExactAlarmSettings, onOpenAccessibilitySettings) }
+            item { DiagnosticsCard(state, onOpenExactAlarmSettings, onOpenAccessibilitySettings, onOpenOverlaySettings) }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Text(
@@ -162,6 +163,7 @@ private fun DiagnosticsCard(
     state: HomeUiState,
     onOpenExactAlarmSettings: () -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
+    onOpenOverlaySettings: () -> Unit,
 ) {
     val status = state.status ?: return
     val exactDenied = DegradationReason.EXACT_ALARM_DENIED in status.reasons
@@ -198,6 +200,13 @@ private fun DiagnosticsCard(
                 DegradationReason.ACCESSIBILITY_NOT_CONNECTED in status.reasons ->
                     Text("△ アプリ制限機能：オンですが動作していません（端末の電池・自動起動設定を確認）", style = MaterialTheme.typography.bodyMedium)
                 else -> Text("✓ アプリ制限機能：動作中", style = MaterialTheme.typography.bodyMedium)
+            }
+            if (DegradationReason.OVERLAY_PERMISSION_DENIED in status.reasons) {
+                Text("✕ 他のアプリの上に重ねて表示：未許可", style = MaterialTheme.typography.bodyMedium)
+                Text("許可がないと、電源メニューなどが制限画面に隠れることがあります。", style = MaterialTheme.typography.bodySmall)
+                Button(onClick = onOpenOverlaySettings) { Text("設定を開いて許可する") }
+            } else {
+                Text("✓ 他のアプリの上に重ねて表示：許可済み", style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

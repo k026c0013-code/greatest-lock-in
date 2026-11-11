@@ -8,11 +8,12 @@ import android.os.Handler
 import java.util.concurrent.Executor
 
 /**
- * Detects "a call is ringing / in progress, or an alarm is sounding" without any permission (FR-006, D-5).
+ * Detects "something is ringing" — an incoming call or a sounding alarm — without any permission (D-5).
  *
- * While this is true the overlay is never shown: incoming-call and alarm heads-ups are drawn by System UI and,
- * as found in Phase 5 testing, an accessibility overlay can cover them. Phone and alarm take precedence over
- * restriction (fail open).
+ * While ringing, the overlay is never shown: incoming-call and alarm heads-ups are drawn by System UI and an
+ * accessibility overlay can cover them (R-025). An *ongoing* call is not treated as critical: the in-call
+ * screen belongs to the phone app, which is always allowed, so other apps stay blocked during a call
+ * (user decision 2026-11-11: "電話だけ").
  *
  * Uses only AudioManager.getMode() and active playback *usages* (no package names, no content).
  */
@@ -36,24 +37,33 @@ class SafetyAudioMonitor(context: Context, private val handler: Handler, private
         runCatching { audio.unregisterAudioPlaybackCallback(playbackCallback) }
     }
 
-    fun isSafetyCritical(): Boolean {
-        if (audio.mode in CALL_MODES) return true
-        return audio.activePlaybackConfigurations.any { it.audioAttributes.usage in CRITICAL_USAGES }
+    fun isSafetyCritical(): Boolean = RingingClassifier.isRinging(
+        audio.mode,
+        audio.activePlaybackConfigurations
+            .filter { RingingClassifier.isPlaying(it.toString()) }
+            .map { it.audioAttributes.usage },
+    )
+}
+
+/** Pure classification so the rule is unit-tested. */
+object RingingClassifier {
+    private val RINGING_MODES = setOf(AudioManager.MODE_RINGTONE, AudioManager.MODE_CALL_SCREENING)
+    private val RINGING_USAGES = setOf(AudioAttributes.USAGE_ALARM, AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+
+    /** @param playbackUsages usages of players that are actually playing (see [isPlaying]). */
+    fun isRinging(mode: Int, playbackUsages: List<Int>): Boolean =
+        mode in RINGING_MODES || playbackUsages.any { it in RINGING_USAGES }
+
+    /**
+     * Whether a player is actually playing. The SDK exposes no player state, and apps keep *idle* players
+     * around (the phone app prepares an idle ringtone player as soon as it is opened — counting it made the
+     * lock silently stop working, found 2026-11-11). AOSP's toString() prints "state:started" for playing
+     * players. If the format is unrecognised we assume "playing": the safe failure is to not cover.
+     */
+    fun isPlaying(description: String): Boolean {
+        val state = STATE.find(description)?.groupValues?.get(1) ?: return true
+        return state == "started"
     }
 
-    private companion object {
-        val CALL_MODES = setOf(
-            AudioManager.MODE_RINGTONE,
-            AudioManager.MODE_IN_CALL,
-            AudioManager.MODE_IN_COMMUNICATION,
-            AudioManager.MODE_CALL_SCREENING,
-            AudioManager.MODE_CALL_REDIRECT,
-            AudioManager.MODE_COMMUNICATION_REDIRECT,
-        )
-        val CRITICAL_USAGES = setOf(
-            AudioAttributes.USAGE_ALARM,
-            AudioAttributes.USAGE_NOTIFICATION_RINGTONE,
-            AudioAttributes.USAGE_VOICE_COMMUNICATION,
-        )
-    }
+    private val STATE = Regex("\\bstate:([a-z]+)")
 }

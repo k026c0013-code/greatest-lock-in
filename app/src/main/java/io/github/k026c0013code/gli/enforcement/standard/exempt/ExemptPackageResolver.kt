@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
-import android.provider.AlarmClock
-import android.provider.Settings
 import android.telecom.TelecomManager
 import android.view.inputmethod.InputMethodManager
 
@@ -14,7 +12,7 @@ import android.view.inputmethod.InputMethodManager
  * list of vendor apps. A few AOSP *platform* packages are included only if they are installed system apps.
  */
 data class ExemptPackages(
-    /** Always allowed: phone, clock, system UI, telecom. */
+    /** Always allowed: the phone app, telephony/telecom, emergency dialer / SOS. */
     val allowed: Set<String>,
     /** Ignored entirely (do not change the "current foreground"): IMEs and GLI itself. */
     val neutral: Set<String>,
@@ -25,7 +23,6 @@ data class ExemptPackages(
      */
     val transient: Set<String>,
     val dialer: String?,
-    val clock: String?,
     /** Emergency dialer / emergency SOS apps found on this device (always allowed; emergency calls must work). */
     val emergency: Set<String> = emptySet(),
 )
@@ -45,12 +42,10 @@ class ExemptPackageResolver(context: Context) {
     }
 
     private fun resolve(): ExemptPackages {
+        // Only the phone is allowed during a lock (user decision 2026-11-11: "電話だけ"). Clock and Settings are
+        // NOT allowed; a sounding alarm is still never covered (SafetyAudioMonitor).
         val dialer = appContext.getSystemService(TelecomManager::class.java)?.defaultDialerPackage
-        val dialResolvers = resolveActivities(Intent(Intent.ACTION_DIAL))
-        val clock = resolveDefault(Intent(AlarmClock.ACTION_SHOW_ALARMS))
-        val clockResolvers = resolveActivities(Intent(AlarmClock.ACTION_SHOW_ALARMS))
-        // Settings stays reachable until safe-mode recovery is verified on the device (Q-3).
-        val settings = resolveDefault(Intent(Settings.ACTION_SETTINGS))
+        val defaultDial = resolveDefault(Intent(Intent.ACTION_DIAL))
 
         val platform = PLATFORM_PACKAGES.filter { isInstalledSystemApp(it) }
         // Emergency calling surfaces differ per vendor (e.g. com.android.phone, Google Safety, Xiaomi SOS):
@@ -62,10 +57,7 @@ class ExemptPackageResolver(context: Context) {
 
         val allowed = buildSet {
             dialer?.let(::add)
-            addAll(dialResolvers)
-            clock?.let(::add)
-            addAll(clockResolvers)
-            settings?.let(::add)
+            defaultDial?.let(::add)
             addAll(platform)
             addAll(emergency)
         }
@@ -75,8 +67,7 @@ class ExemptPackageResolver(context: Context) {
             allowed = allowed - SYSTEM_UI,
             neutral = imes + appContext.packageName,
             transient = setOf(SYSTEM_UI).filter { isInstalledSystemApp(it) }.toSet(),
-            dialer = dialer,
-            clock = clock ?: clockResolvers.firstOrNull(),
+            dialer = dialer ?: defaultDial,
             emergency = emergency,
         )
     }
