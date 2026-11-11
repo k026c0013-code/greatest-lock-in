@@ -63,8 +63,17 @@ class StandardRestrictionController(context: Context) : RestrictionController {
      * (e.g. the service connected while GLI was already in front), so GLI tells the service directly.
      */
     fun onOwnUiResumed() {
+        ownUiResumed = true
         serviceRef?.get()?.onOwnUiResumed()
     }
+
+    fun onOwnUiPaused() {
+        ownUiResumed = false
+    }
+
+    /** True while GLI's activity is resumed; read by the service when it (re)connects. */
+    @Volatile var ownUiResumed: Boolean = false
+        private set
 
     override fun capabilities(): RestrictionCapabilities {
         val missing = buildSet {

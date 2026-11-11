@@ -23,4 +23,9 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         (application as GliApplication).container.standardRestriction.onOwnUiResumed()
     }
+
+    override fun onPause() {
+        (application as GliApplication).container.standardRestriction.onOwnUiPaused()
+        super.onPause()
+    }
 }

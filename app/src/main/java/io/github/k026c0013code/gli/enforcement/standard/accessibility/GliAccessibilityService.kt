@@ -62,6 +62,8 @@ class GliAccessibilityService : AccessibilityService() {
         overlay = LockOverlayController(this, onOpenPhone = ::openPhone, onOpenClock = ::openClock)
         safetyAudio = SafetyAudioMonitor(this, handler) { applyDesired() }.also { it.start() }
         container.standardRestriction.attach(this)
+        // Connected while GLI itself is in front: no window event will tell us, so use the activity's flag.
+        if (container.standardRestriction.ownUiResumed) foreground = packageName
         registerReceiver(
             screenReceiver,
             IntentFilter().apply {

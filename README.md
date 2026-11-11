@@ -3,7 +3,7 @@
 自分で決めた時間帯（例：休息時間）に、スマートフォンの通常アプリ利用を自動で制限する個人用のAndroidアプリ。
 「意志力ではなく環境を設計する」ための自己管理インフラ。
 
-> **現在のステータス：Phase 0（環境調査・基本設計）完了。アプリのコードはまだ存在しない。**
+> **現在のステータス：Phase 7（MVPリリース準備）PARTIAL。エミュレータ（Android 16）で全機能を確認済み、Xiaomi 14T 実機での確認待ち。** 導入は [docs/INSTALL.md](docs/INSTALL.md)、制約は [docs/KNOWN_LIMITATIONS.md](docs/KNOWN_LIMITATIONS.md)、実機確認は [docs/DEVICE_CHECKLIST.md](docs/DEVICE_CHECKLIST.md)、各フェーズの報告は docs/reports/。
 > 基準仕様は「GLI MASTER SPECIFICATION v2.0」（ユーザー提示）。整理版は [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)。
 
 ## 何をするアプリか
@@ -38,7 +38,6 @@
 - Windows 11 + Android Studio（安定版）+ 同梱JBR（JDK 17以上）
 - Android SDK Platform 36 / Build-Tools / Platform-Tools（adb）
 - Kotlin + Jetpack Compose（Material 3）、Gradle Kotlin DSL、単一モジュール
-- **Phase 0時点で、このPCにはAndroid Studio・JDK・Android SDK・ADBが未導入**（Phase 1の前提作業。[docs/ROADMAP.md](docs/ROADMAP.md) 参照）
 
 ## ビルド・導入
 

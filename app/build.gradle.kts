@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -21,8 +23,25 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // Release signing material lives OUTSIDE the repository (README: 署名鍵の管理).
+    // Default location: ~/.gli-signing/keystore.properties; override with -PgliSigningProps=<path>.
+    val signingProps = (findProperty("gliSigningProps") as String?)?.let(::file)
+        ?: file("${System.getProperty("user.home")}/.gli-signing/keystore.properties")
+    val releaseSigning = if (signingProps.isFile) {
+        val p = Properties().apply { signingProps.inputStream().use(::load) }
+        signingConfigs.create("release") {
+            storeFile = file(p.getProperty("storeFile"))
+            storePassword = p.getProperty("storePassword")
+            keyAlias = p.getProperty("keyAlias")
+            keyPassword = p.getProperty("keyPassword")
+        }
+    } else {
+        null
+    }
+
     buildTypes {
         release {
+            signingConfig = releaseSigning
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
