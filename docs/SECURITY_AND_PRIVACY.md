@@ -9,6 +9,7 @@
 | AccessibilityService | ユーザーが設定で有効化 | 前面アプリのパッケージ検知・制限オーバーレイ | 設定 → ユーザー補助。サイドロードアプリは事前に「制限付き設定を許可」が必要な可能性（未検証、R-009） |
 
 | `SYSTEM_ALERT_WINDOW`（他のアプリの上に重ねて表示） | 特別なアクセス（ユーザー許可） | 制限画面を電源メニュー・通知・着信より**下**の層に描くため（ADR-006 改訂） | 設定画面 |
+| `WRITE_SECURE_SETTINGS` | 開発用（adb でのみ許可可能） | 止められた自分のユーザー補助サービスを自動でオフ→オンし直すためだけに使う（ADR-016）。自分の項目以外は変更しない | PC から `adb shell pm grant io.github.k026c0013code.gli android.permission.WRITE_SECURE_SETTINGS`（任意。無ければ自動復旧なし） |
 
 **要求しない**：`INTERNET`, `PACKAGE_USAGE_STATS`, `QUERY_ALL_PACKAGES`, `FOREGROUND_SERVICE`, `WAKE_LOCK`, `POST_NOTIFICATIONS`（MVPでは通知を出さない。DEGRADED通知が必要ならPhase 6で再検討）, 位置・連絡先・SMS・マイク・カメラ・通話履歴・通知アクセス。
 

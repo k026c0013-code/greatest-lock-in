@@ -63,6 +63,7 @@ class SettingsViewModel(private val reset: DataReset) : ViewModel() {
 fun SettingsScreen(
     viewModel: SettingsViewModel,
     allowedApps: List<String>,
+    autoRecoveryEnabled: Boolean,
     onBack: () -> Unit,
     onRedoSetup: () -> Unit,
     onAllDataCleared: () -> Unit,
@@ -100,6 +101,18 @@ fun SettingsScreen(
                 Text("ユーザー補助の仕組みで、ロック時間中に通常のアプリの前へ制限画面を出します。")
                 Text("次の方法では解除できてしまいます：ユーザー補助をオフにする、アプリを強制停止・削除する、セーフモードで起動する（オフになったままになります）、端末の時刻を変える。解除された場合、ホーム画面は「準備不足」と表示します。")
                 Text("管理対象モード（Device Owner）は現在使っていません。", style = MaterialTheme.typography.bodySmall)
+            }
+            Section("止まったときの自動復旧") {
+                Text("HyperOS などは、ユーザー補助がオンのままでも裏でアプリ制限機能を止めてしまうことがあります。自動復旧が有効なら、GLI が定期的に確認して自動でオン・オフし直します（ロック中は5分ごと）。")
+                if (autoRecoveryEnabled) {
+                    Text("✓ 自動復旧：有効", style = MaterialTheme.typography.bodyMedium)
+                } else {
+                    Text("✕ 自動復旧：無効（パソコンから一度だけ許可が必要）", style = MaterialTheme.typography.bodyMedium)
+                    Text("USBデバッグを有効にしてパソコンにつなぎ、次を実行してください：", style = MaterialTheme.typography.bodySmall)
+                    Text("adb shell pm grant ${ctx.packageName} android.permission.WRITE_SECURE_SETTINGS", style = MaterialTheme.typography.bodySmall)
+                    Text("Xiaomi の場合は開発者オプションの「USBデバッグ（セキュリティ設定）」もオンにする必要があります。", style = MaterialTheme.typography.bodySmall)
+                }
+                Text("あわせて推奨（Xiaomi / HyperOS）：アプリ情報で「自動起動」をオン、「バッテリーセーバー」を「制限なし」にする。最近使ったアプリ画面で GLI を長押しして鍵をかける。", style = MaterialTheme.typography.bodySmall)
             }
             Section("常に使える機能") {
                 allowedApps.forEach { Text("・$it") }

@@ -20,6 +20,7 @@ import io.github.k026c0013code.gli.domain.state.ProtectionStatus
 import io.github.k026c0013code.gli.domain.state.ProtectionStatusDeriver
 import io.github.k026c0013code.gli.domain.state.ScheduleState
 import io.github.k026c0013code.gli.enforcement.api.ApplyResult
+import io.github.k026c0013code.gli.enforcement.api.ReadyCheck
 import io.github.k026c0013code.gli.enforcement.api.RestrictionController
 import java.time.Duration
 import kotlinx.coroutines.CancellationException
@@ -47,6 +48,11 @@ class ScheduleCoordinator(
     private val alarm: AlarmPort,
     private val capabilities: CapabilityPort,
     private val time: TimeSource,
+    /**
+     * While a lock is required, wake up at least this often (even if the next boundary is later) so that a
+     * restriction mechanism the OS dropped mid-lock is noticed and recovered (ADR-016). Null = boundary only.
+     */
+    private val watchdog: Duration? = null,
     private val restriction: () -> RestrictionController?,
 ) {
     private val mutex = Mutex()
@@ -60,11 +66,17 @@ class ScheduleCoordinator(
         try {
             val all = schedules.getSchedules()
             val evaluation = ScheduleEvaluator.evaluate(now, all)
+            // 0. Bring back a mechanism the OS dropped (enabled but not running) before reading capabilities.
+            val ready = restriction()?.ensureReady() ?: ReadyCheck.NOT_NEEDED
             val caps = capabilities.snapshot()
             val last = settings.settings.first().lastKnown
 
-            // 1. Boundary alarm: always exactly one (or none).
-            val alarmResult = evaluation.nextBoundary?.let { alarm.scheduleAt(it.toInstant()) } ?: alarm.cancel()
+            // 1. Boundary alarm: always exactly one (or none). During a lock it doubles as the watchdog.
+            val boundary = evaluation.nextBoundary?.toInstant()
+            val wakeAt = boundary?.let { b ->
+                if (watchdog != null && evaluation.isLockRequired) minOf(b, now.toInstant().plus(watchdog)) else b
+            }
+            val alarmResult = wakeAt?.let { alarm.scheduleAt(it) } ?: alarm.cancel()
 
             // 2. Ask the restriction mechanism for the desired state.
             val outcome = when (val r = restriction()?.setLockRequired(evaluation.isLockRequired, evaluation.currentIntervalEnd?.toInstant())) {
@@ -88,6 +100,11 @@ class ScheduleCoordinator(
             if (last.accessibilityConnected != null && last.accessibilityConnected != caps.accessibilityConnected) {
                 events.record(LockEvent(type = if (caps.accessibilityConnected) LockEventType.A11Y_CONNECTED else LockEventType.A11Y_DISCONNECTED, occurredAt = nowInstant, trigger = trig))
             }
+            when (ready) {
+                ReadyCheck.RECOVERED -> events.record(LockEvent(type = LockEventType.A11Y_RECOVERED, occurredAt = nowInstant, trigger = trig))
+                ReadyCheck.FAILED -> events.record(LockEvent(type = LockEventType.A11Y_RECOVERY_FAILED, occurredAt = nowInstant, result = EventResult.FAILURE, trigger = trig))
+                else -> Unit
+            }
             if (alarmResult is AlarmResult.Failed) {
                 events.record(LockEvent(type = LockEventType.ALARM_FAILED, occurredAt = nowInstant, result = EventResult.FAILURE, errorCode = alarmResult.errorCode, trigger = trig))
             }
@@ -95,9 +112,10 @@ class ScheduleCoordinator(
                 events.record(LockEvent(type = LockEventType.RECOVERY, occurredAt = nowInstant, trigger = trig))
             }
 
+            // "Next switch" shown to the user is the real boundary, not the watchdog wake-up.
             val (alarmAt, alarmExact) = when (alarmResult) {
-                is AlarmResult.Exact -> alarmResult.at to true
-                is AlarmResult.Inexact -> alarmResult.at to false
+                is AlarmResult.Exact -> boundary to true
+                is AlarmResult.Inexact -> boundary to false
                 else -> null to null
             }
             settings.setLastKnown(

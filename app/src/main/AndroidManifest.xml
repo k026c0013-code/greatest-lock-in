@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!--
         Permissions are the minimum from docs/SECURITY_AND_PRIVACY.md. No INTERNET, ever, in the MVP.
@@ -15,6 +16,14 @@
         Granted by the user in Settings ("他のアプリの上に重ねて表示").
     -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!--
+        Self-healing only (ADR-016): when HyperOS kills GLI and does not bind the accessibility service again,
+        GLI switches its OWN entry off and on. Cannot be granted from the UI; the user grants it once with
+        `adb shell pm grant io.github.k026c0013code.gli android.permission.WRITE_SECURE_SETTINGS`.
+    -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <!-- Package visibility without QUERY_ALL_PACKAGES: only what is needed to find the phone and emergency apps. -->
     <queries>

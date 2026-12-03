@@ -65,6 +65,7 @@ class AppContainer(context: Context) {
             capabilities = capabilityPort,
             time = timeSource,
             restriction = { standardRestriction },
+            watchdog = WATCHDOG_INTERVAL,
         )
     }
 
@@ -82,4 +83,9 @@ class AppContainer(context: Context) {
 
     /** Placeholder until Phase 9; always reports itself unavailable. */
     val deviceOwnerController: RestrictionController = DeviceOwnerRestrictionController()
+
+    private companion object {
+        /** During a lock, check at least this often that the restriction is still running (ADR-016). */
+        val WATCHDOG_INTERVAL: java.time.Duration = java.time.Duration.ofMinutes(5)
+    }
 }

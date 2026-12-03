@@ -197,8 +197,11 @@ private fun DiagnosticsCard(
                     Text("オンにしないと、ロック時間中もアプリを制限できません。", style = MaterialTheme.typography.bodySmall)
                     Button(onClick = onOpenAccessibilitySettings) { Text("ユーザー補助の設定を開く") }
                 }
-                DegradationReason.ACCESSIBILITY_NOT_CONNECTED in status.reasons ->
-                    Text("△ アプリ制限機能：オンですが動作していません（端末の電池・自動起動設定を確認）", style = MaterialTheme.typography.bodyMedium)
+                DegradationReason.ACCESSIBILITY_NOT_CONNECTED in status.reasons -> {
+                    Text("△ アプリ制限機能：オンですが動作していません", style = MaterialTheme.typography.bodyMedium)
+                    Text("設定画面の「止まったときの自動復旧」を有効にすると自動で直ります。今すぐ直すにはユーザー補助をオフ→オンにしてください。", style = MaterialTheme.typography.bodySmall)
+                    Button(onClick = onOpenAccessibilitySettings) { Text("ユーザー補助の設定を開く") }
+                }
                 else -> Text("✓ アプリ制限機能：動作中", style = MaterialTheme.typography.bodyMedium)
             }
             if (DegradationReason.OVERLAY_PERMISSION_DENIED in status.reasons) {

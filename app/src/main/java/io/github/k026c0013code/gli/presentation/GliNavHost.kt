@@ -119,6 +119,7 @@ fun GliNavHost() {
             SettingsScreen(
                 viewModel = vm,
                 allowedApps = remember { allowedAppLabels(ctx, c.exemptResolver) },
+                autoRecoveryEnabled = remember { c.standardRestriction.canSelfHeal() },
                 onBack = { nav.popBackStack() },
                 onRedoSetup = { nav.navigate(Routes.ONBOARDING) },
                 onAllDataCleared = { nav.navigate(Routes.ONBOARDING) { popUpTo(0) { inclusive = true } } },

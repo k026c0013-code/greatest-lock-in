@@ -13,6 +13,7 @@ import io.github.k026c0013code.gli.domain.state.DegradationReason
 import io.github.k026c0013code.gli.domain.state.EnforcementState
 import io.github.k026c0013code.gli.domain.state.ScheduleState
 import io.github.k026c0013code.gli.enforcement.api.ApplyResult
+import io.github.k026c0013code.gli.enforcement.api.ReadyCheck
 import io.github.k026c0013code.gli.enforcement.api.RestrictionCapabilities
 import io.github.k026c0013code.gli.enforcement.api.RestrictionController
 import java.time.DayOfWeek
@@ -68,6 +69,12 @@ class FakeRestriction : RestrictionController {
     override val mode = io.github.k026c0013code.gli.domain.state.EnforcementMode.STANDARD
     val requests = mutableListOf<Boolean>()
     var result: ApplyResult = ApplyResult.Applied
+    var ready = ReadyCheck.NOT_NEEDED
+    var readyCalls = 0
+    override suspend fun ensureReady(): ReadyCheck {
+        readyCalls++
+        return ready
+    }
     override fun capabilities() = RestrictionCapabilities(mode, true, emptySet())
     override suspend fun setLockRequired(required: Boolean, until: Instant?): ApplyResult {
         requests += required
@@ -219,5 +226,59 @@ class ScheduleCoordinatorTest {
         repo.save(repo.getSchedule(id)!!.copy(isEnabled = false))
         coordinator.reconcile(ReconcileTrigger.SCHEDULE_CHANGED)
         assertNull(alarm.registered)
+    }
+
+    // --- ADR-016: dropped accessibility service + watchdog ---
+
+    @Test fun `every reconcile asks the restriction to recover before evaluating`() = runTest {
+        addNightly()
+        coordinator.reconcile(ReconcileTrigger.APP_OPEN)
+        coordinator.reconcile(ReconcileTrigger.ALARM)
+        assertEquals(2, restriction.readyCalls)
+    }
+
+    @Test fun `recovery is recorded, a failed recovery is recorded as failure, others record nothing`() = runTest {
+        addNightly()
+        restriction.ready = ReadyCheck.RECOVERED
+        coordinator.reconcile(ReconcileTrigger.ALARM)
+        restriction.ready = ReadyCheck.FAILED
+        coordinator.reconcile(ReconcileTrigger.ALARM)
+        restriction.ready = ReadyCheck.NO_PERMISSION
+        coordinator.reconcile(ReconcileTrigger.ALARM)
+        restriction.ready = ReadyCheck.BACKED_OFF
+        coordinator.reconcile(ReconcileTrigger.ALARM)
+        assertEquals(1, log.events.count { it.type == LockEventType.A11Y_RECOVERED })
+        val failed = log.events.single { it.type == LockEventType.A11Y_RECOVERY_FAILED }
+        assertEquals(io.github.k026c0013code.gli.domain.model.EventResult.FAILURE, failed.result)
+    }
+
+    @Test fun `during a lock the watchdog wakes every interval but the shown next switch stays the boundary`() = runTest {
+        val c = ScheduleCoordinator(repo, settings, log, alarm, caps, clock, java.time.Duration.ofMinutes(5)) { restriction }
+        addNightly()
+        clock.current = at(11, 23)
+        c.reconcile(ReconcileTrigger.ALARM)
+        assertEquals(at(11, 23, 5), alarm.registered)
+        assertEquals(at(12, 7), settings.state.value.lastKnown.alarmAt)
+        assertEquals(at(12, 7), c.status.value?.nextBoundary)
+        // Watchdog fires repeatedly: no duplicate LOCK_STARTED.
+        clock.current = at(11, 23, 5)
+        c.reconcile(ReconcileTrigger.ALARM)
+        assertEquals(at(11, 23, 10), alarm.registered)
+        assertEquals(1, log.events.count { it.type == LockEventType.LOCK_STARTED })
+    }
+
+    @Test fun `watchdog never overshoots the end boundary`() = runTest {
+        val c = ScheduleCoordinator(repo, settings, log, alarm, caps, clock, java.time.Duration.ofMinutes(5)) { restriction }
+        addNightly()
+        clock.current = at(12, 6, 58)
+        c.reconcile(ReconcileTrigger.ALARM)
+        assertEquals(at(12, 7), alarm.registered)
+    }
+
+    @Test fun `outside a lock the watchdog does not add wake-ups`() = runTest {
+        val c = ScheduleCoordinator(repo, settings, log, alarm, caps, clock, java.time.Duration.ofMinutes(5)) { restriction }
+        addNightly()
+        c.reconcile(ReconcileTrigger.APP_OPEN)
+        assertEquals(at(11, 23), alarm.registered)
     }
 }

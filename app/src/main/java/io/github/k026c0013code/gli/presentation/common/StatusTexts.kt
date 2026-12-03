@@ -42,6 +42,8 @@ object StatusTexts {
         LockEventType.PERMISSION_RESTORED -> "権限が許可された"
         LockEventType.A11Y_CONNECTED -> "制限機能が接続"
         LockEventType.A11Y_DISCONNECTED -> "制限機能が切断"
+        LockEventType.A11Y_RECOVERED -> "止まっていた制限機能を自動で再起動"
+        LockEventType.A11Y_RECOVERY_FAILED -> "制限機能の自動再起動に失敗"
         LockEventType.RECOVERY -> "再起動・更新後の復旧"
         LockEventType.RECONCILE_FAILED -> "状態の再計算に失敗"
     }
