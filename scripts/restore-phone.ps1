@@ -92,7 +92,7 @@ Write-Host ('grant WSS:     ' + ((Invoke-Shell "dumpsys package $pkg").Out -spli
 Write-Host ('admin:         ' + ((Invoke-Shell 'dumpsys device_policy').Out -split "`n" | Select-String 'GliDeviceAdminReceiver' | Select-Object -First 1))
 Write-Host ''
 if ($failed -eq 0) {
-    Write-Host 'Done. Remaining by hand on the phone: App info -> Autostart ON. Then check the home screen of GLI.'
+    Write-Host 'Done. On the phone: App info -> Battery saver = No restrictions (and Autostart ON if your HyperOS still has it). Then check the home screen of GLI.'
 } else {
     Write-Host "$failed step(s) failed - see NG lines above."
     exit 1
