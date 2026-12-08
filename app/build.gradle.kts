@@ -17,8 +17,8 @@ android {
         applicationId = "io.github.k026c0013code.gli"
         minSdk = 34
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.1.1"
+        versionCode = 3
+        versionName = "0.1.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -59,6 +59,10 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // Personal schedule preset (ADR-017): <repo>/preset/preset.txt, git-ignored, packaged as the asset
+    // "preset.txt". Absent → the app behaves exactly as before (normal onboarding).
+    sourceSets.getByName("main").assets.directories.add(rootProject.file("preset").path)
 }
 
 room {

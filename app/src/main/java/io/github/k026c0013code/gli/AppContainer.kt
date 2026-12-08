@@ -6,6 +6,7 @@ import io.github.k026c0013code.gli.data.repository.RoomEventLogRepository
 import io.github.k026c0013code.gli.data.repository.RoomScheduleRepository
 import io.github.k026c0013code.gli.data.room.GliDatabase
 import io.github.k026c0013code.gli.domain.port.SystemTimeSource
+import io.github.k026c0013code.gli.domain.preset.PresetSeeder
 import io.github.k026c0013code.gli.domain.port.TimeSource
 import io.github.k026c0013code.gli.domain.repository.EventLogRepository
 import io.github.k026c0013code.gli.domain.repository.ScheduleRepository
@@ -81,10 +82,31 @@ class AppContainer(context: Context) {
         }
     }
 
+    /** Restores the schedules baked into the APK after a reinstall (ADR-017). */
+    val presetSeeder: PresetSeeder by lazy {
+        PresetSeeder(
+            schedules = scheduleRepository,
+            settings = settingsRepository,
+            events = eventLogRepository,
+            time = timeSource,
+            readPreset = {
+                try {
+                    appContext.assets.open(PRESET_ASSET).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                } catch (_: java.io.IOException) {
+                    null
+                }
+            },
+            afterSeed = { coordinator.reconcile(ReconcileTrigger.SCHEDULE_CHANGED) },
+        )
+    }
+
     /** Placeholder until Phase 9; always reports itself unavailable. */
     val deviceOwnerController: RestrictionController = DeviceOwnerRestrictionController()
 
     private companion object {
+        /** Personal, git-ignored: copied from <repo>/preset/preset.txt at build time (app/build.gradle.kts). */
+        const val PRESET_ASSET = "preset.txt"
+
         /** During a lock, check at least this often that the restriction is still running (ADR-016). */
         val WATCHDOG_INTERVAL: java.time.Duration = java.time.Duration.ofMinutes(5)
     }

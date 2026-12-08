@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -48,9 +49,14 @@ private fun container(): AppContainer = (LocalContext.current.applicationContext
 @Composable
 fun GliNavHost() {
     val c = container()
+    // After a reinstall, restore the baked-in schedules first (ADR-017); it marks onboarding done when it applies.
+    val seedChecked by produceState(false) {
+        c.presetSeeder.seedIfFreshInstall()
+        value = true
+    }
     // Wait for the stored flag so the first screen is right (no flash of the wrong screen).
     val onboarded by remember { c.settingsRepository.settings.map { it.onboardingCompleted } }.collectAsState(initial = null)
-    val start = when (onboarded) {
+    val start = when (if (seedChecked) onboarded else null) {
         null -> {
             Box(Modifier.fillMaxSize())
             return
@@ -113,7 +119,7 @@ fun GliNavHost() {
         }
         composable(Routes.SETTINGS) {
             val vm: SettingsViewModel = viewModel(
-                factory = viewModelFactory { initializer { SettingsViewModel(c.dataReset) } },
+                factory = viewModelFactory { initializer { SettingsViewModel(c.dataReset, c.scheduleEditor) } },
             )
             val ctx = LocalContext.current
             SettingsScreen(

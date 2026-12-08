@@ -28,3 +28,6 @@ signing.properties
 # Logs / misc
 *.log
 /device-logs/
+
+# Personal schedule preset baked into local builds (ADR-017) - never commit
+/preset/

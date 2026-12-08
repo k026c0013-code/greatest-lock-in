@@ -4,7 +4,7 @@
 
     <!--
         Permissions are the minimum from docs/SECURITY_AND_PRIVACY.md. No INTERNET, ever, in the MVP.
-        DeviceAdminReceiver is intentionally NOT declared until Phase 9 (ADR-010).
+        A policy-free DeviceAdminReceiver is declared as an uninstall guard only (ADR-017, supersedes ADR-010's timing).
     -->
     <!-- Re-evaluate and re-arm the boundary alarm after a reboot (alarms are cleared on shutdown). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -73,6 +73,20 @@
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Uninstall guard (ADR-017). No policies; the system binds with BIND_DEVICE_ADMIN only. -->
+        <receiver
+            android:name=".system.admin.GliDeviceAdminReceiver"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_DEVICE_ADMIN">
+            <meta-data
+                android:name="android.app.device_admin"
+                android:resource="@xml/device_admin" />
+            <intent-filter>
+                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
             </intent-filter>
         </receiver>
 

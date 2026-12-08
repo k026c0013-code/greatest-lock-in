@@ -34,16 +34,32 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import io.github.k026c0013code.gli.domain.usecase.DataReset
 import io.github.k026c0013code.gli.domain.usecase.ResetResult
+import io.github.k026c0013code.gli.domain.usecase.ScheduleEditor
+import io.github.k026c0013code.gli.system.admin.GliDeviceAdminReceiver
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.github.k026c0013code.gli.presentation.common.SystemIntents
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-class SettingsViewModel(private val reset: DataReset) : ViewModel() {
+class SettingsViewModel(private val reset: DataReset, private val editor: ScheduleEditor) : ViewModel() {
     private val _message = MutableStateFlow<String?>(null)
     val message = _message.asStateFlow()
 
     fun clearHistory() = run(reset::clearHistory, "履歴を削除しました。")
     fun clearAll(onDone: () -> Unit) = run(reset::clearAll, "すべてのデータを削除しました。", onDone)
+    /** Switching the guard off is refused during a lock, like every other way out (FR-007). */
+    fun disableUninstallGuard(onAllowed: () -> Unit) {
+        viewModelScope.launch {
+            if (editor.lockedUntil() != null) {
+                _message.value = "ロック時間中は解除できません。"
+            } else {
+                onAllowed()
+                _message.value = "アンインストール防止を解除しました。"
+            }
+        }
+    }
+
     fun consume() {
         _message.value = null
     }
@@ -73,6 +89,11 @@ fun SettingsScreen(
     var confirm by remember { mutableStateOf<String?>(null) }
     val ctx = LocalContext.current
     val version = remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }
+    var guardActive by remember { mutableStateOf(GliDeviceAdminReceiver.isActive(ctx)) }
+    LifecycleResumeEffect(Unit) {
+        guardActive = GliDeviceAdminReceiver.isActive(ctx) // may have changed in the system dialog
+        onPauseOrDispose { }
+    }
     LaunchedEffect(message) {
         message?.let {
             snackbar.showSnackbar(it)
@@ -99,7 +120,7 @@ fun SettingsScreen(
         ) {
             Section("保護方式：通常保護（ベストエフォート）") {
                 Text("ユーザー補助の仕組みで、ロック時間中に通常のアプリの前へ制限画面を出します。")
-                Text("次の方法では解除できてしまいます：ユーザー補助をオフにする、アプリを強制停止・削除する、セーフモードで起動する（オフになったままになります）、端末の時刻を変える。解除された場合、ホーム画面は「準備不足」と表示します。")
+                Text("次の方法では解除できてしまいます：ユーザー補助をオフにする、アプリを強制停止・削除する（アンインストール防止が有効なら、ロック時間外に設定から解除した後のみ）、セーフモードで起動する（オフになったままになります）、端末の時刻を変える。解除された場合、ホーム画面は「準備不足」と表示します。")
                 Text("管理対象モード（Device Owner）は現在使っていません。", style = MaterialTheme.typography.bodySmall)
             }
             Section("止まったときの自動復旧") {
@@ -114,6 +135,28 @@ fun SettingsScreen(
                 }
                 Text("あわせて推奨（Xiaomi / HyperOS）：アプリ情報で「自動起動」をオン、「バッテリーセーバー」を「制限なし」にする。最近使ったアプリ画面で GLI を長押しして鍵をかける。", style = MaterialTheme.typography.bodySmall)
             }
+            Section("アンインストール防止") {
+                Text("有効にすると、設定の「デバイス管理アプリ」でオフにしない限り GLI を削除できません。ロック中は設定アプリが使えないので、ロック中に削除することはできなくなります。削除するとスケジュールがリセットされるので、うっかり削除を防ぎます。")
+                Text("端末を操作・消去する権限は使いません。", style = MaterialTheme.typography.bodySmall)
+                if (guardActive) {
+                    Text("✓ アンインストール防止：有効", style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(
+                        onClick = {
+                            viewModel.disableUninstallGuard {
+                                GliDeviceAdminReceiver.deactivate(ctx)
+                                guardActive = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("解除する（ロック時間外のみ）") }
+                } else {
+                    Text("✕ アンインストール防止：無効", style = MaterialTheme.typography.bodyMedium)
+                    OutlinedButton(
+                        onClick = { SystemIntents.open(ctx, GliDeviceAdminReceiver.requestIntent(ctx)) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) { Text("有効にする") }
+                }
+            }
             Section("常に使える機能") {
                 allowedApps.forEach { Text("・$it") }
             }
@@ -121,7 +164,7 @@ fun SettingsScreen(
                 Text("1. 終了時刻を待つ（自動で解除されます）。")
                 Text("2. 制限画面の「緊急通報」「電話」はいつでも使えます。")
                 Text("3. 不具合で解除されないとき：端末を再起動。直らなければセーフモードで起動してください（ロック中は設定アプリも使えないため、これが唯一の手段です）。セーフモードでは制限が止まるので、設定からアプリを削除するかユーザー補助をオフにできます。")
-                Text("4. パソコンがある場合：adb でアプリを削除できます（USBデバッグが有効な場合）。")
+                Text("4. パソコンがある場合：adb でアプリを削除できます（USBデバッグが有効な場合）。アンインストール防止が有効なときは、先に設定 → デバイス管理アプリで GLI をオフにしてください。")
             }
             Section("プライバシー") {
                 Text("インターネットに接続しません（権限もありません）。")
